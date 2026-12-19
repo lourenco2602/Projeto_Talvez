@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Candidatura {{ candidatura.numero }} - PgWeb LEIC</title>
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		<section class="cartao aluno">
+			{% if candidatura.foto_perfil %}
+			<img class="foto" src="{{ url_for('static', filename='images/profile/' ~ candidatura.foto_perfil) }}"
+				alt="Fotografia de {{ candidatura.candidato_nome }}">
+			{% else %}
+			<div class="foto-vazia" role="img" aria-label="Sem fotografia">{{ candidatura.candidato_nome[:1] }}</div>
+			{% endif %}
+
+			<div>
+				<h1>Candidatura {{ candidatura.numero }}</h1>
+				<p class="numero">
+					<a href="{{ url_for('detalheMestrado', id=candidatura.mestrado_id) }}">{{ candidatura.mestrado_nome }}</a>
+					({{ candidatura.ano_letivo }})
+				</p>
+
+				<dl class="dados">
+					<dt>Estado</dt>
+					<dd><strong>{{ estados[candidatura.estado] }}</strong></dd>
+					<dt>Pontuação</dt>
+					<dd>{% if candidatura.pontuacao is not none %}{{ candidatura.pontuacao }}{% else %}Ainda sem pontuação{% endif %}</dd>
+					<dt>Candidato</dt>
+					<dd>{{ candidatura.candidato_nome }}</dd>
+					<dt>E-mail</dt>
+					<dd><a href="mailto:{{ candidatura.candidato_email }}">{{ candidatura.candidato_email }}</a></dd>
+					<dt>NIF</dt>
+					<dd>{{ candidatura.nif }}</dd>
+					<dt>Telemóvel</dt>
+					<dd>{{ candidatura.telefone }}</dd>
+					<dt>Submetida em</dt>
+					<dd>{{ candidatura.data_submissao.strftime('%d/%m/%Y %H:%M') }}</dd>
+				</dl>
+
+				{% if erros %}
+				<div class="alerta erro" role="alert">
+					<ul>
+						{% for erro in erros %}
+						<li>{{ erro }}</li>
+						{% endfor %}
+					</ul>
+				</div>
+				{% endif %}
+
+				{% if opcoes %}
+				<h2>Decisão do júri</h2>
+				{% if vagas_cheias %}
+				<p class="ajuda">Todas as vagas deste mestrado já estão preenchidas, por isso não é possível aceitar mais candidaturas.</p>
+				{% endif %}
+
+				<form method="post" action="{{ url_for('decidirCandidatura') }}">
+					<input type="hidden" name="numero" value="{{ candidatura.numero }}">
+
+					<div class="campo">
+						<label for="estado">Novo estado</label>
+						<select id="estado" name="estado" required>
+							{% for opcao in opcoes %}
+							<option value="{{ opcao }}">{{ estados[opcao] }}</option>
+							{% endfor %}
+						</select>
+					</div>
+
+					<div class="campo">
+						<label for="pontuacao">Pontuação (0 a 20)</label>
+						<input type="text" id="pontuacao" name="pontuacao" pattern="{{ regexes.pontuacao }}"
+							placeholder="17,5" inputmode="decimal">
+						<span class="ajuda">Obrigatória para aceitar, pôr em lista de espera ou rejeitar.</span>
+					</div>
+
+					<button type="submit">Guardar decisão</button>
+				</form>
+				{% endif %}
+
+				{% if candidatura.utilizador_id == session.get('user_id') %}
+				<p><a href="{{ url_for('minhasCandidaturas') }}">Voltar às minhas candidaturas</a></p>
+				{% else %}
+				<p><a href="{{ url_for('candidaturasMestrado', id=candidatura.mestrado_id) }}">Voltar às candidaturas do mestrado</a></p>
+				{% endif %}
+			</div>
+		</section>
+	</main>
+</body>
+</html>

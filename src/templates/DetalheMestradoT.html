@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{ mestrado.nome }} - PgWeb LEIC</title>
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		<section class="cartao">
+			<h1>{{ mestrado.nome }}</h1>
+			<p>{{ mestrado.descricao }}</p>
+
+			<dl class="dados">
+				<dt>Ano letivo</dt>
+				<dd>{{ mestrado.ano_letivo }}</dd>
+				<dt>Vagas</dt>
+				<dd>{{ mestrado.vagas }}</dd>
+			</dl>
+
+			{% if pode_avaliar %}
+			<p><a class="botao" href="{{ url_for('candidaturasMestrado', id=mestrado.id) }}">Ver candidaturas</a></p>
+			{% endif %}
+
+			{% if pode_candidatar %}
+				{% if candidatura %}
+				<p>A tua candidatura está <strong>{{ estados[candidatura.estado] }}</strong>.</p>
+				<p><a class="botao" href="{{ url_for('verCandidatura', numero=candidatura.numero) }}">Ver candidatura</a></p>
+				{% else %}
+				<h2>Candidatar-me</h2>
+
+				{% if erros %}
+				<div class="alerta erro" role="alert">
+					<ul>
+						{% for erro in erros %}
+						<li>{{ erro }}</li>
+						{% endfor %}
+					</ul>
+				</div>
+				{% endif %}
+
+				<form method="post" action="{{ url_for('candidatar') }}" enctype="multipart/form-data"
+					onsubmit="return validaDados(this)"
+					data-regex-nif="{{ regexes.nif }}" data-regex-telefone="{{ regexes.telefone }}">
+					<input type="hidden" name="mestrado_id" value="{{ mestrado.id }}">
+
+					<div class="campo">
+						<label for="nif">NIF</label>
+						<input type="text" id="nif" name="nif" value="{{ dados.get('nif', '') }}"
+							pattern="{{ regexes.nif }}" maxlength="9" inputmode="numeric" required>
+						<span class="erro-campo" hidden>O NIF tem exatamente 9 dígitos.</span>
+					</div>
+
+					<div class="campo">
+						<label for="telefone">Telemóvel</label>
+						<input type="tel" id="telefone" name="telefone" value="{{ dados.get('telefone', '') }}"
+							pattern="{{ regexes.telefone }}" placeholder="+351 912345678" required>
+						<span class="erro-campo" hidden>Usa o formato +351 912345678.</span>
+					</div>
+
+					<div class="campo">
+						<label for="foto">Fotografia de perfil (opcional)</label>
+						<input type="file" id="foto" name="foto" accept=".jpg,.jpeg,.png,.gif,.webp">
+					</div>
+
+					<button type="submit">Candidatar-me</button>
+					<button type="reset" class="secundario">Limpar</button>
+				</form>
+				{% endif %}
+			{% endif %}
+
+			<p class="rodape-formulario"><a href="{{ url_for('listaMestrados') }}">Voltar aos mestrados</a></p>
+		</section>
+	</main>
+
+	{% if pode_candidatar and not candidatura %}
+	<script src="{{ url_for('static', filename='scripts/FormCandidatura.js') }}"></script>
+	{% endif %}
+</body>
+</html>

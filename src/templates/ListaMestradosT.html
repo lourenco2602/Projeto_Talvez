@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Mestrados - PgWeb LEIC</title>
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo" data-perfil="{{ session.get('perfil') }}">
+		<h1>Mestrados</h1>
+
+		<div class="barra">
+			<div class="pesquisa">
+				<label for="pesquisa" class="ajuda">Pesquisar por nome</label>
+				<input type="search" id="pesquisa" autocomplete="off">
+			</div>
+		</div>
+
+		<p id="estado" role="status" aria-live="polite"></p>
+		<div class="tabela-scroll" id="tabelaMestrados"></div>
+	</main>
+
+	<script src="{{ url_for('static', filename='scripts/ListaMestrados.js') }}"></script>
+</body>
+</html>

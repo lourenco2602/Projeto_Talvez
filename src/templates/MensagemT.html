@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{ titulo }} - PgWeb LEIC</title>
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		<section class="cartao estreito">
+			<h1>{{ titulo }}</h1>
+			<p class="alerta {{ tipo if tipo in ('ok', 'erro') else '' }}">{{ msg }}</p>
+			{% if link %}
+			<p><a class="botao" href="{{ link }}">{{ textoLink }}</a></p>
+			{% endif %}
+		</section>
+	</main>
+</body>
+</html>

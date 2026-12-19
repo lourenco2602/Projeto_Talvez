@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Utilizadores - PgWeb LEIC</title>
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		<h1>Utilizadores</h1>
+		<p>{{ utilizadores|length }} utilizadores registados</p>
+
+		<div class="tabela-scroll">
+			<table>
+				<thead>
+					<tr>
+						<th><a href="{{ url_for('listaUtilizadores', ordem='id') }}">Número</a>{% if ordem == 'id' %} &#9650;{% endif %}</th>
+						<th><a href="{{ url_for('listaUtilizadores', ordem='nome') }}">Nome</a>{% if ordem == 'nome' %} &#9650;{% endif %}</th>
+						<th>E-mail</th>
+						<th>Perfil</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for u in utilizadores %}
+					<tr>
+						<td>{{ u.id }}</td>
+						<td>{{ u.nome }}</td>
+						<td>{{ u.email }}</td>
+						<td>{{ u.perfil }}</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</main>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<header class="topo">
+	<a class="marca" href="{{ url_for('getRoot') }}">PgWeb LEIC</a>
+	<nav>
+		{% if session.get('user_id') %}
+			<a href="{{ url_for('listaMestrados') }}">Mestrados</a>
+			{% if session.get('perfil') in ['candidato', 'administrador'] %}
+				<a href="{{ url_for('minhasCandidaturas') }}">As minhas candidaturas</a>
+			{% endif %}
+			{% if session.get('perfil') == 'administrador' %}
+				<a href="{{ url_for('formCriaMestrado') }}">Adicionar mestrado</a>
+				<a href="{{ url_for('listaUtilizadores')}}">Listar Utilizadores</a>
+			{% endif %}
+			<span class="utilizador">{{ session.get('user_nome') }}</span>
+			<span class="tipo">{{session.get('perfil') }}</span>
+			<form method="post" action="{{ url_for('logout') }}">
+				<button type="submit" class="secundario">Terminar sessão</button>
+			</form>
+			{% else %}
+				<a href="{{ url_for('login') }}">Iniciar sessão</a>
+				<a href="{{ url_for('registo') }}">Criar conta</a>
+		{% endif %}
+	</nav>
+</header>

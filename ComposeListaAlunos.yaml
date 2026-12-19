@@ -1,0 +1,56 @@
+services:
+  app-leic:
+    # Opcional
+    build:
+      context: .
+      dockerfile: Dockerfile # Alterar para o nome do ficheiro pretendido.
+    image: lista-mestrados-leic:latest # Nome e tag da imagem gerada.
+    # Obrigatório
+    container_name: flask-lista-mestrados
+    # Opcional
+    restart: unless-stopped
+    # Opcional
+    depends_on:
+      mysql-db-leic:
+        condition: service_healthy
+    # Opcional
+    environment:
+      MYSQL_HOST: mysql-db-leic
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: mestrados
+      MYSQL_USER: mestrados_app
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-mestrados_mysql_dev}
+      # Sessões e links de confirmação: definir no ficheiro .env (ver .env.example).
+      SECRET_KEY: ${SECRET_KEY:-}
+      # Palavra-passe do servidor SMTP: definir no .env (o resto da configuração está em src/private/settings.json).
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    ports:
+      - "80:80"
+    volumes:
+      # Remover esta montagem na versão final para usar src incluído na imagem.
+      - ./src:/app/src
+
+  mysql-db-leic:
+    image: mysql:8.4
+    container_name: mysql-lista-mestrados
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: mestrados
+      MYSQL_USER: mestrados_app
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-mestrados_mysql_dev}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_mysql_dev}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data-leic:/var/lib/mysql
+      - ./Volumes/database/mysql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  mysql-data-leic:

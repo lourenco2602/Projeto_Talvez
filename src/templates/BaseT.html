@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{% block titulo %}Lista de Mestrados{% endblock %} - PgWeb LEIC</title>
+	{% block cabecalho %}{% endblock %}
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		{% block conteudo %}{% endblock %}
+	</main>
+
+	{% block scripts %}{% endblock %}
+</body>
+</html>

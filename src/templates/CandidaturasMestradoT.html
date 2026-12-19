@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Candidaturas - {{ mestrado.nome }} - PgWeb LEIC</title>
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		<h1>Candidaturas</h1>
+		<p>{{ mestrado.nome }} ({{ mestrado.ano_letivo }}) &middot; {{ mestrado.aceites }} de {{ mestrado.vagas }} vagas preenchidas</p>
+
+		{% if candidaturas %}
+		<div class="tabela-scroll">
+			<table>
+				<thead>
+					<tr>
+						<th>Número</th>
+						<th>Candidato</th>
+						<th>Estado</th>
+						<th>Pontuação</th>
+						<th>Submetida em</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for c in candidaturas %}
+					<tr>
+						<td><a href="{{ url_for('verCandidatura', numero=c.numero) }}">{{ c.numero }}</a></td>
+						<td>{{ c.candidato_nome }}</td>
+						<td>{{ estados[c.estado] }}</td>
+						<td>{% if c.pontuacao is not none %}{{ c.pontuacao }}{% else %}-{% endif %}</td>
+						<td>{{ c.data_submissao.strftime('%d/%m/%Y') }}</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+		{% else %}
+		<p>Este mestrado ainda não tem candidaturas.</p>
+		{% endif %}
+
+		<p><a href="{{ url_for('detalheMestrado', id=mestrado.id) }}">Voltar ao mestrado</a></p>
+	</main>
+</body>
+</html>

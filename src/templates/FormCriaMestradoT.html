@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Adicionar mestrado - PgWeb LEIC</title>
+</head>
+<body>
+	{%include 'Header.html' %}
+	<main class="conteudo">
+		<section class="cartao estreito">
+			<h1>Adicionar mestrado</h1>
+
+			{% if erros %}
+			<div class="alerta erro" role="alert">
+				<ul>
+					{% for erro in erros %}
+					<li>{{ erro }}</li>
+					{% endfor %}
+				</ul>
+			</div>
+			{% endif %}
+
+			<form method="post" action="{{ url_for('criaMestrado') }}">
+				<div class="campo">
+					<label for="nome">Nome</label>
+					<input type="text" id="nome" name="nome" value="{{ dados.get('nome', '') }}" maxlength="150" required>
+				</div>
+
+				<div class="campo">
+					<label for="descricao">Descrição</label>
+					<textarea id="descricao" name="descricao" rows="5" required>{{ dados.get('descricao', '') }}</textarea>
+				</div>
+
+				<div class="campo">
+					<label for="ano_letivo">Ano letivo</label>
+					<input type="text" id="ano_letivo" name="ano_letivo" value="{{ dados.get('ano_letivo', '') }}"
+						pattern="{{ regexes.ano_letivo }}" placeholder="2026/2027" maxlength="9" required>
+					<span class="erro-campo" hidden>Usa o formato 2026/2027.</span>
+				</div>
+
+				<div class="campo">
+					<label for="vagas">Vagas</label>
+					<input type="text" id="vagas" name="vagas" value="{{ dados.get('vagas', '') }}"
+						pattern="{{ regexes.vagas }}" maxlength="3" inputmode="numeric" required>
+					<span class="erro-campo" hidden>Indica um número entre 1 e 999.</span>
+				</div>
+
+				<button type="submit">Adicionar mestrado</button>
+				<button type="reset" class="secundario">Limpar</button>
+			</form>
+
+			<p class="rodape-formulario"><a href="{{ url_for('listaMestrados') }}">Voltar aos mestrados</a></p>
+		</section>
+	</main>
+
+	<script src="{{ url_for('static', filename='scripts/FormCriaMestrado.js') }}"></script>
+</body>
+</html>

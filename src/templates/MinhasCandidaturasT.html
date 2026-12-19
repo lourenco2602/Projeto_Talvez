@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>As minhas candidaturas - PgWeb LEIC</title>
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		<h1>As minhas candidaturas</h1>
+
+		{% if candidaturas %}
+		<div class="tabela-scroll">
+			<table>
+				<thead>
+					<tr>
+						<th>Número</th>
+						<th>Mestrado</th>
+						<th>Ano letivo</th>
+						<th>Estado</th>
+						<th>Submetida em</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for c in candidaturas %}
+					<tr>
+						<td><a href="{{ url_for('verCandidatura', numero=c.numero) }}">{{ c.numero }}</a></td>
+						<td>{{ c.mestrado_nome }}</td>
+						<td>{{ c.ano_letivo }}</td>
+						<td>{{ estados[c.estado] }}</td>
+						<td>{{ c.data_submissao.strftime('%d/%m/%Y') }}</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+		{% else %}
+		<p>Ainda não tens candidaturas.</p>
+		{% endif %}
+
+		<p><a href="{{ url_for('listaMestrados') }}">Ver os mestrados disponíveis</a></p>
+	</main>
+</body>
+</html>

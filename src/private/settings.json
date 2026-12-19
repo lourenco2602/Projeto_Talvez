@@ -1,0 +1,12 @@
+{
+    "email_settings":
+        {
+            "UserName": "exemplotrabalho071@gmail.com",
+            "PersonalName": "Lista de Mestrados",
+            "SenderEmail": "exemplotrabalho071@gmail.com",
+            "SMTPHostName": "smtp.gmail.com",
+            "SMTPPortNumber": 465,
+            "Timeout": 30,
+            "StartTLS": true
+        }
+}

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Iniciar sessão - PgWeb LEIC</title>
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		<section class="cartao estreito">
+			<h1>Iniciar sessão</h1>
+
+			{% if erro %}
+			<div class="alerta erro" role="alert">{{ erro }}</div>
+			{% endif %}
+
+			<form method="post" action="{{ url_for('login') }}">
+				<input type="hidden" name="next" value="{{ next }}">
+
+				<div class="campo">
+					<label for="email">E-mail</label>
+					<input type="email" id="email" name="email" value="{{ dados.get('email', '') }}"
+						pattern="{{ regexes.email }}" maxlength="254" autocomplete="email" required>
+					<span class="erro-campo" hidden>Indica um e-mail válido, por exemplo nome@exemplo.pt.</span>
+				</div>
+
+				<div class="campo">
+					<label for="password">Palavra-passe</label>
+					<input type="password" id="password" name="password"
+						autocomplete="current-password" required>
+				</div>
+
+				<button type="submit">Iniciar sessão</button>
+			</form>
+
+			<p class="rodape-formulario">Ainda não tens conta? <a href="{{ url_for('registo') }}">Cria uma</a>.</p>
+		</section>
+	</main>
+	<script>
+		const email = document.getElementById("email");
+
+		email.addEventListener("input", function() {
+			const erro = email.nextElementSibling;
+			erro.hidden = email.validity.valid;
+		});
+</script>
+</body>
+</html>
