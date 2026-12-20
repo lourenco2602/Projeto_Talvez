@@ -13,7 +13,7 @@ CREATE TABLE candidaturas (
     nif CHAR(9) NOT NULL,
     telefone VARCHAR(30) NOT NULL,
     foto_perfil VARCHAR(255) NULL,
-    estado ENUM('submetida', 'em_avaliacao', 'aceite', 'lista_espera', 'rejeitada')
+    estado ENUM('submetida', 'em_avaliacao', 'aceite', 'rejeitada')
         NOT NULL DEFAULT 'submetida',
     pontuacao DECIMAL(4,2) NULL,
     data_submissao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

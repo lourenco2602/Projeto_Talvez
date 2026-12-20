@@ -75,9 +75,11 @@ ESTADOS = {
 #Para que estados o júri pode passar uma candidatura, a partir do estado atual
 TRANSICOES = {
     "submetida": ["em_avaliacao"],
-    "em_avaliacao": ["aceite", "lista_espera", "rejeitada"],
-    "lista_espera": ["aceite", "rejeitada"]
+    "em_avaliacao": ["aceite", "rejeitada"]
 }
+
+#Estados em que o candidato pode eliminar a sua candidatura (depois de aceite ou rejeitada já não)
+ESTADOS_ELIMINAVEIS = ["submetida", "em_avaliacao"]
 
 #
 # A chave secreta assina o cookie da sessão e os links de confirmação.
@@ -317,6 +319,16 @@ def atualizarEstado(numero, estado, pontuacao):
             cursor.execute(
                 "UPDATE candidaturas SET estado = %s, pontuacao = %s WHERE numero = %s",
                 (estado, pontuacao, numero)
+            )
+        connection.commit()
+
+#Apaga a candidatura, mas só se for deste utilizador
+def apagarCandidatura(numero, utilizador_id):
+    with connectMySQL() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM candidaturas WHERE numero = %s AND utilizador_id = %s",
+                (numero, utilizador_id)
             )
         connection.commit()
 
@@ -677,9 +689,13 @@ def paginaCandidatura(candidatura, erros, codigo):
     if temPerfil("juri"):
         opcoes = TRANSICOES.get(candidatura["estado"], [])
 
+    #O candidato pode eliminar a sua candidatura enquanto o estado o permitir
+    pode_eliminar = candidatura["utilizador_id"] == session["user_id"] and candidatura["estado"] in ESTADOS_ELIMINAVEIS
+
     return render_template("CandidaturaT.html", candidatura=candidatura, estados=ESTADOS,
                            opcoes=opcoes, erros=erros, regexes=REGEXES,
-                           vagas_cheias=candidatura["aceites"] >= candidatura["vagas"]), codigo
+                           vagas_cheias=candidatura["aceites"] >= candidatura["vagas"],
+                           pode_eliminar=pode_eliminar), codigo
 
 @app.route('/decidirCandidatura', methods=['POST'])
 def decidirCandidatura():
@@ -711,7 +727,7 @@ def decidirCandidatura():
 
     #Para decidir (aceitar, lista de espera ou rejeitar) é preciso uma pontuação entre 0 e 20
     pontuacaoFinal = candidatura["pontuacao"]
-    if novoEstado in ["aceite", "lista_espera", "rejeitada"]:
+    if novoEstado in ["aceite", "rejeitada"]:
         if valida(pontuacao, REGEX_PONTUACAO):
             pontuacaoFinal = float(pontuacao.replace(",", "."))
         else:
@@ -726,6 +742,45 @@ def decidirCandidatura():
 
     atualizarEstado(candidatura["numero"], novoEstado, pontuacaoFinal)
     return redirect(url_for("verCandidatura", numero=candidatura["numero"]))
+
+@app.route('/eliminarCandidatura', methods=['POST'])
+def eliminarCandidatura():
+    logging.debug("Route /eliminarCandidatura called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    if not temPerfil("candidato"):
+        return acessoNegado()
+
+    numero = request.form.get("numero", "")
+
+    candidatura = None
+    if valida(numero, REGEX_NUMERO):
+        candidatura = obterCandidatura(int(numero))
+
+    if not candidatura:
+        return mensagem("Candidatura não encontrada", "Não existe nenhuma candidatura com esse número.",
+                        404, "erro", url_for("minhasCandidaturas"), "Voltar às minhas candidaturas")
+
+    #Só se pode eliminar as próprias candidaturas
+    if candidatura["utilizador_id"] != session["user_id"]:
+        return acessoNegado()
+
+    #Só se pode eliminar enquanto o estado o permitir
+    if candidatura["estado"] not in ESTADOS_ELIMINAVEIS:
+        return mensagem("Não é possível eliminar", "Esta candidatura já foi decidida e não pode ser eliminada.",
+                        409, "erro", url_for("verCandidatura", numero=candidatura["numero"]), "Voltar à candidatura")
+
+    apagarCandidatura(candidatura["numero"], session["user_id"])
+
+    #Apaga também a fotografia da candidatura, se existir
+    if candidatura["foto_perfil"]:
+        caminhoFoto = os.path.join(PASTA_FOTOS, candidatura["foto_perfil"])
+        if os.path.exists(caminhoFoto):
+            os.remove(caminhoFoto)
+
+    return redirect(url_for("minhasCandidaturas"))
 
 @app.route('/candidaturasMestrado', methods=['GET'])
 def candidaturasMestrado():

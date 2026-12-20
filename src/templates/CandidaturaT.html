@@ -80,6 +80,14 @@
 				</form>
 				{% endif %}
 
+				{% if pode_eliminar %}
+				<form method="post" action="{{ url_for('eliminarCandidatura') }}"
+					onsubmit="return confirm('Queres mesmo eliminar esta candidatura?');">
+					<input type="hidden" name="numero" value="{{ candidatura.numero }}">
+					<button type="submit" class="secundario">Eliminar candidatura</button>
+				</form>
+				{% endif %}
+				
 				{% if candidatura.utilizador_id == session.get('user_id') %}
 				<p><a href="{{ url_for('minhasCandidaturas') }}">Voltar às minhas candidaturas</a></p>
 				{% else %}
