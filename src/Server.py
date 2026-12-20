@@ -819,14 +819,3 @@ def listaUtilizadores():
         ordem = "nome"
  
     return render_template("ListaUtilizadoresT.html", utilizadores=listarUtilizadores(ordem), ordem=ordem)
-
-def eliminarConta():
-    if not temPerfil():
-        return acessoNegado()
-    else:
-        with connectMySQL() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "DELETE FROM utilizadores "
-                )
-            connection.commit()

@@ -14,5 +14,5 @@ set "ContainerBinary=docker"
 rem O comando "podman compose" encaminha para o fornecedor Podman.
 if /I "%ContainerBinary%"=="podman" set "PODMAN_COMPOSE_PROVIDER=podman-compose"
 
-set "ComposeFile=ComposeListaAlunos.yaml"
-set "ProjectName=lista-alunos-leic-compose"
+set "ComposeFile=ComposeListaMestrados.yaml"
+set "ProjectName=lista-mestrados-leic-compose"

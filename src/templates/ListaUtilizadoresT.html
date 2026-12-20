@@ -16,8 +16,16 @@
 			<table>
 				<thead>
 					<tr>
-						<th><a href="{{ url_for('listaUtilizadores', ordem='id') }}">Número</a>{% if ordem == 'id' %} &#9650;{% endif %}</th>
-						<th><a href="{{ url_for('listaUtilizadores', ordem='nome') }}">Nome</a>{% if ordem == 'nome' %} &#9650;{% endif %}</th>
+						<th>
+							<form method="get" action="{{ url_for('listaUtilizadores') }}">
+								<button type="submit" name="ordem" value="id">Número{% if ordem == 'id' %} &#9650;{% endif %}</button>
+							</form>
+						</th>
+						<th>
+							<form method="get" action="{{ url_for('listaUtilizadores') }}">
+								<button type="submit" name="ordem" value="nome">Nome{% if ordem == 'nome' %} &#9650;{% endif %}</button>
+							</form>
+						</th>
 						<th>E-mail</th>
 						<th>Perfil</th>
 					</tr>
@@ -29,9 +37,11 @@
 						<td>{{ u.nome }}</td>
 						<td>{{ u.email }}</td>
 						<td>{{ u.perfil }}</td>
+						<td><button type="submit" name="delete">Eliminar</button></td>
 					</tr>
 					{% endfor %}
 				</tbody>
+				
 			</table>
 		</div>
 	</main>
