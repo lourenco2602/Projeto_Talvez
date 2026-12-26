@@ -81,6 +81,12 @@ TRANSICOES = {
 #Estados em que o candidato pode eliminar a sua candidatura (depois de aceite ou rejeitada já não)
 ESTADOS_ELIMINAVEIS = ["submetida", "em_avaliacao"]
 
+#Perfis que um utilizador pode ter
+PERFIS = ["candidato", "juri", "administrador"]
+
+#Tamanho máximo da justificação de uma decisão
+MAX_JUSTIFICACAO = 1000
+
 #
 # A chave secreta assina o cookie da sessão e os links de confirmação.
 # Vem da variável de ambiente SECRET_KEY (ficheiro .env), não está escrita no código.
@@ -295,6 +301,19 @@ def listarCandidaturasDoMestrado(mestrado_id):
             )
             return cursor.fetchall()
 
+#Só entram na seriação as candidaturas que já têm pontuação; em caso de empate fica primeiro a mais antiga
+def listarSeriacao(mestrado_id):
+    with connectMySQL() as connection:
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                "SELECT c.numero, c.estado, c.pontuacao, u.nome AS candidato_nome "
+                "FROM candidaturas c JOIN utilizadores u ON u.id = c.utilizador_id "
+                "WHERE c.mestrado_id = %s AND c.pontuacao IS NOT NULL "
+                "ORDER BY c.pontuacao DESC, c.data_submissao",
+                (mestrado_id,)
+            )
+            return cursor.fetchall()
+
 #Devolve uma candidatura com os dados do mestrado, do candidato e das vagas ocupadas
 def obterCandidatura(numero):
     with connectMySQL() as connection:
@@ -313,19 +332,47 @@ def obterCandidatura(numero):
             )
             return cursor.fetchone()
 
-def atualizarEstado(numero, estado, pontuacao):
+#Atualiza o estado e guarda a decisão (com a justificação) na tabela decisoes
+def atualizarEstado(numero, estado_anterior, estado, pontuacao, autor_id, justificacao):
+    tipo = "admissao"
+    if estado == "em_avaliacao":
+        tipo = "avaliacao"
+
     with connectMySQL() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
                 "UPDATE candidaturas SET estado = %s, pontuacao = %s WHERE numero = %s",
                 (estado, pontuacao, numero)
             )
+            cursor.execute(
+                "INSERT INTO decisoes (candidatura_numero, autor_id, tipo, estado_anterior, estado_novo, justificacao) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                (numero, autor_id, tipo, estado_anterior, estado, justificacao)
+            )
         connection.commit()
+
+#Devolve a justificação mais recente da candidatura, ou None se não houver nenhuma
+def obterJustificacao(numero):
+    with connectMySQL() as connection:
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                "SELECT justificacao FROM decisoes "
+                "WHERE candidatura_numero = %s AND justificacao IS NOT NULL "
+                "ORDER BY id DESC LIMIT 1",
+                (numero,)
+            )
+            return cursor.fetchone()
 
 #Apaga a candidatura, mas só se for deste utilizador
 def apagarCandidatura(numero, utilizador_id):
     with connectMySQL() as connection:
         with connection.cursor() as cursor:
+            #Primeiro apagam-se as decisões, porque dependem da candidatura
+            cursor.execute(
+                "DELETE d FROM decisoes d JOIN candidaturas c ON c.numero = d.candidatura_numero "
+                "WHERE c.numero = %s AND c.utilizador_id = %s",
+                (numero, utilizador_id)
+            )
             cursor.execute(
                 "DELETE FROM candidaturas WHERE numero = %s AND utilizador_id = %s",
                 (numero, utilizador_id)
@@ -695,7 +742,9 @@ def paginaCandidatura(candidatura, erros, codigo):
     return render_template("CandidaturaT.html", candidatura=candidatura, estados=ESTADOS,
                            opcoes=opcoes, erros=erros, regexes=REGEXES,
                            vagas_cheias=candidatura["aceites"] >= candidatura["vagas"],
-                           pode_eliminar=pode_eliminar), codigo
+                           pode_eliminar=pode_eliminar,
+                           justificacao=obterJustificacao(candidatura["numero"]),
+                           max_justificacao=MAX_JUSTIFICACAO), codigo
 
 @app.route('/decidirCandidatura', methods=['POST'])
 def decidirCandidatura():
@@ -719,6 +768,7 @@ def decidirCandidatura():
 
     novoEstado = request.form.get("estado", "")
     pontuacao = request.form.get("pontuacao", "").strip()
+    justificacao = request.form.get("justificacao", "").strip()
     erros = []
 
     #O estado novo tem de ser um dos que a tabela de transições permite
@@ -737,10 +787,17 @@ def decidirCandidatura():
     if novoEstado == "aceite" and candidatura["aceites"] >= candidatura["vagas"]:
         erros.append("Todas as vagas deste mestrado já estão preenchidas.")
 
+    #Para aceitar ou rejeitar é preciso justificar a decisão
+    if novoEstado in ["aceite", "rejeitada"] and not justificacao:
+        erros.append("Justificação: indica o motivo da decisão.")
+    if len(justificacao) > MAX_JUSTIFICACAO:
+        erros.append(f"Justificação: no máximo {MAX_JUSTIFICACAO} caracteres.")
+
     if erros:
         return paginaCandidatura(candidatura, erros, 400)
 
-    atualizarEstado(candidatura["numero"], novoEstado, pontuacaoFinal)
+    atualizarEstado(candidatura["numero"], candidatura["estado"], novoEstado, pontuacaoFinal,
+                    session["user_id"], justificacao or None)
     return redirect(url_for("verCandidatura", numero=candidatura["numero"]))
 
 @app.route('/eliminarCandidatura', methods=['POST'])
@@ -805,6 +862,29 @@ def candidaturasMestrado():
     return render_template("CandidaturasMestradoT.html", mestrado=mestrado, estados=ESTADOS,
                            candidaturas=listarCandidaturasDoMestrado(mestrado["id"]))
 
+@app.route('/seriacaoMestrado', methods=['GET'])
+def seriacaoMestrado():
+    logging.debug("Route /seriacaoMestrado called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    if not temPerfil("juri"):
+        return acessoNegado()
+
+    id = request.args.get("id", "")
+
+    mestrado = None
+    if valida(id, REGEX_NUMERO):
+        mestrado = obterMestrado(int(id))
+
+    if not mestrado:
+        return mensagem("Mestrado não encontrado", "Não existe nenhum mestrado com esse número.",
+                        404, "erro", url_for("listaMestrados"), "Voltar aos mestrados")
+
+    return render_template("SeriacaoMestradoT.html", mestrado=mestrado, estados=ESTADOS,
+                           candidaturas=listarSeriacao(mestrado["id"]))
+
 #Só o administrador pode criar mestrados (temPerfil sem perfis deixa passar apenas o administrador)
 @app.route('/formCriaMestrado', methods=['GET'])
 def formCriaMestrado():
@@ -858,6 +938,38 @@ def listarUtilizadores(ordem):
                 cursor.execute("SELECT id, nome, email, perfil FROM utilizadores ORDER BY nome, id")
             return cursor.fetchall()
 
+def atualizarPerfil(id, perfil):
+    with connectMySQL() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("UPDATE utilizadores SET perfil = %s WHERE id = %s", (perfil, id))
+        connection.commit()
+
+@app.route('/atribuirPerfil', methods=['POST'])
+def atribuirPerfil():
+    logging.debug("Route /atribuirPerfil called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    if not temPerfil():
+        return acessoNegado()
+
+    id = request.form.get("id", "")
+    perfil = request.form.get("perfil", "")
+
+    if not valida(id, REGEX_NUMERO) or perfil not in PERFIS:
+        return mensagem("Dados inválidos", "O utilizador ou o perfil indicados não são válidos.",
+                        400, "erro", url_for("listaUtilizadores"), "Voltar aos utilizadores")
+
+    #O administrador não pode mudar o próprio perfil, senão perdia o acesso
+    if int(id) == session["user_id"]:
+        return mensagem("Não é possível alterar", "Não podes alterar o teu próprio perfil.",
+                        400, "erro", url_for("listaUtilizadores"), "Voltar aos utilizadores")
+
+    atualizarPerfil(int(id), perfil)
+
+    return redirect(url_for("listaUtilizadores"))
+
 @app.route('/listaUtilizadores', methods=['GET'])
 def listaUtilizadores():
     logging.debug("Route /listaUtilizadores called...")
@@ -873,4 +985,4 @@ def listaUtilizadores():
     if ordem != "id":
         ordem = "nome"
  
-    return render_template("ListaUtilizadoresT.html", utilizadores=listarUtilizadores(ordem), ordem=ordem)
+    return render_template("ListaUtilizadoresT.html", utilizadores=listarUtilizadores(ordem), ordem=ordem, perfis=PERFIS)

@@ -36,7 +36,21 @@
 						<td>{{ u.id }}</td>
 						<td>{{ u.nome }}</td>
 						<td>{{ u.email }}</td>
-						<td>{{ u.perfil }}</td>
+						<td>
+							{% if u.id == session.get('user_id') %}
+							{{ u.perfil }}
+							{% else %}
+							<form method="post" action="{{ url_for('atribuirPerfil') }}">
+								<input type="hidden" name="id" value="{{ u.id }}">
+								<select name="perfil" aria-label="Perfil de {{ u.nome }}">
+									{% for p in perfis %}
+									<option value="{{ p }}"{% if p == u.perfil %} selected{% endif %}>{{ p }}</option>
+									{% endfor %}
+								</select>
+								<button type="submit">Guardar</button>
+							</form>
+							{% endif %}
+						</td>
 						<td><button type="submit" name="delete">Eliminar</button></td>
 					</tr>
 					{% endfor %}

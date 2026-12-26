@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Seriação - {{ mestrado.nome }} - PgWeb LEIC</title>
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		<h1>Seriação</h1>
+		<p>{{ mestrado.nome }} ({{ mestrado.ano_letivo }}) &middot; {{ mestrado.aceites }} de {{ mestrado.vagas }} vagas preenchidas</p>
+		<p class="ajuda">As candidaturas estão ordenadas pela pontuação. Em caso de empate fica primeiro a mais antiga.</p>
+
+		{% if candidaturas %}
+		<div class="tabela-scroll">
+			<table>
+				<thead>
+					<tr>
+						<th>Lugar</th>
+						<th>Número</th>
+						<th>Candidato</th>
+						<th>Estado</th>
+						<th>Pontuação</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for c in candidaturas %}
+					<tr>
+						<td>{{ loop.index }}</td>
+						<td><a href="{{ url_for('verCandidatura', numero=c.numero) }}">{{ c.numero }}</a></td>
+						<td>{{ c.candidato_nome }}</td>
+						<td>{{ estados[c.estado] }}</td>
+						<td>{{ c.pontuacao }}</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+		{% else %}
+		<p>Ainda não há candidaturas com pontuação neste mestrado.</p>
+		{% endif %}
+
+		<p><a href="{{ url_for('candidaturasMestrado', id=mestrado.id) }}">Voltar às candidaturas</a></p>
+	</main>
+</body>
+</html>

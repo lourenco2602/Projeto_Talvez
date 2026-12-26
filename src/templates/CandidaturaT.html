@@ -29,6 +29,10 @@
 					<dd><strong>{{ estados[candidatura.estado] }}</strong></dd>
 					<dt>Pontuação</dt>
 					<dd>{% if candidatura.pontuacao is not none %}{{ candidatura.pontuacao }}{% else %}Ainda sem pontuação{% endif %}</dd>
+					{% if justificacao %}
+					<dt>Justificação</dt>
+					<dd>{{ justificacao.justificacao }}</dd>
+					{% endif %}
 					<dt>Candidato</dt>
 					<dd>{{ candidatura.candidato_nome }}</dd>
 					<dt>E-mail</dt>
@@ -74,6 +78,12 @@
 						<input type="text" id="pontuacao" name="pontuacao" pattern="{{ regexes.pontuacao }}"
 							placeholder="17,5" inputmode="decimal">
 						<span class="ajuda">Obrigatória para aceitar, pôr em lista de espera ou rejeitar.</span>
+					</div>
+
+					<div class="campo">
+						<label for="justificacao">Justificação</label>
+						<textarea id="justificacao" name="justificacao" rows="4" maxlength="{{ max_justificacao }}"></textarea>
+						<span class="ajuda">Obrigatória para aceitar ou rejeitar.</span>
 					</div>
 
 					<button type="submit">Guardar decisão</button>
