@@ -29,6 +29,12 @@ logging.basicConfig(level=logging.DEBUG)
 
 # Pasta das fotografias e ficheiro com as definições do e-mail (caminhos relativos à pasta onde o servidor arranca)
 PASTA_FOTOS = "src/static/images/profile"
+
+#Os documentos ficam fora da pasta static, porque só o candidato e o júri os podem ver
+PASTA_DOCUMENTOS = "src/documentos"
+
+#Tamanho máximo do documento (5 MB)
+MAX_DOCUMENTO = 5 * 1024 * 1024
 FICHEIRO_SETTINGS = "src/private/settings.json"
 
 # O link de confirmação vale 5 minutos (300 segundos)
@@ -46,6 +52,7 @@ REGEX_EMAIL = r"^[A-Za-z0-9._%+\x2D]+@[A-Za-z0-9.\x2D]+\.[A-Za-z]{2,}$"
 REGEX_NIF = r"^[0-9]{9}$"
 REGEX_PASSWORD = r"^(?=.*[A-Za-z])(?=.*[0-9]).{8,}$"
 REGEX_EXTENSAO_FOTO = r"^\.(jpg|jpeg|png|gif|webp)$"
+REGEX_EXTENSAO_DOCUMENTO = r"^\.pdf$"
 REGEX_ANO_LETIVO = r"^[0-9]{4}/[0-9]{4}$"
 REGEX_VAGAS = r"^[1-9][0-9]{0,2}$"
 REGEX_PONTUACAO = r"^(?:20(?:[.,]0{1,2})?|1?[0-9](?:[.,][0-9]{1,2})?)$"
@@ -80,6 +87,9 @@ TRANSICOES = {
 
 #Estados em que o candidato pode eliminar a sua candidatura (depois de aceite ou rejeitada já não)
 ESTADOS_ELIMINAVEIS = ["submetida", "em_avaliacao"]
+
+#Estados em que o candidato ainda pode editar a candidatura
+ESTADOS_EDITAVEIS = ["submetida"]
 
 #Perfis que um utilizador pode ter
 PERFIS = ["candidato", "juri", "administrador"]
@@ -154,7 +164,7 @@ def validarMestrado(dados):
 
     return erros
 
-def validarCandidatura(dados, foto):
+def validarCandidatura(dados, foto, documento, obrigatorio):
     erros = []
 
     if not valida(dados["nif"], REGEX_NIF):
@@ -167,6 +177,20 @@ def validarCandidatura(dados, foto):
         extensao = os.path.splitext(foto.filename)[1].lower()
         if not valida(extensao, REGEX_EXTENSAO_FOTO):
             erros.append("A foto deve ter extensão jpg, jpeg, png, gif ou webp.")
+
+    #O documento tem de ser um PDF com no máximo 5 MB
+    if documento and documento.filename:
+        extensao = os.path.splitext(documento.filename)[1].lower()
+        if not valida(extensao, REGEX_EXTENSAO_DOCUMENTO):
+            erros.append("O documento deve ser um ficheiro PDF.")
+        else:
+            documento.seek(0, os.SEEK_END)
+            tamanho = documento.tell()
+            documento.seek(0)
+            if tamanho > MAX_DOCUMENTO:
+                erros.append("O documento deve ter no máximo 5 MB.")
+    elif obrigatorio:
+        erros.append("O documento é obrigatório.")
 
     return erros
 
@@ -269,10 +293,10 @@ def guardarCandidatura(candidatura):
     with connectMySQL() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO candidaturas (utilizador_id, mestrado_id, nif, telefone, foto_perfil) "
-                "VALUES (%s, %s, %s, %s, %s)",
+                "INSERT INTO candidaturas (utilizador_id, mestrado_id, nif, telefone, foto_perfil, documento) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
                 (candidatura["utilizador_id"], candidatura["mestrado_id"], candidatura["nif"],
-                 candidatura["telefone"], candidatura["foto_perfil"])
+                 candidatura["telefone"], candidatura["foto_perfil"], candidatura["documento"])
             )
             numero = cursor.lastrowid
         connection.commit()
@@ -319,7 +343,7 @@ def obterCandidatura(numero):
     with connectMySQL() as connection:
         with connection.cursor(dictionary=True) as cursor:
             cursor.execute(
-                "SELECT c.numero, c.utilizador_id, c.mestrado_id, c.nif, c.telefone, c.foto_perfil, "
+                "SELECT c.numero, c.utilizador_id, c.mestrado_id, c.nif, c.telefone, c.foto_perfil, c.documento, "
                 "c.estado, c.pontuacao, c.data_submissao, "
                 "m.nome AS mestrado_nome, m.ano_letivo, m.vagas, "
                 "(SELECT COUNT(*) FROM candidaturas WHERE mestrado_id = m.id AND estado = 'aceite') AS aceites, "
@@ -362,6 +386,27 @@ def obterJustificacao(numero):
                 (numero,)
             )
             return cursor.fetchone()
+
+#Devolve todas as decisões da candidatura, da mais antiga para a mais recente
+def listarDecisoes(numero):
+    with connectMySQL() as connection:
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                "SELECT d.estado_anterior, d.estado_novo, d.justificacao, d.data_decisao, u.nome AS autor_nome "
+                "FROM decisoes d JOIN utilizadores u ON u.id = d.autor_id "
+                "WHERE d.candidatura_numero = %s ORDER BY d.id",
+                (numero,)
+            )
+            return cursor.fetchall()
+
+def atualizarCandidatura(numero, nif, telefone, foto_perfil, documento):
+    with connectMySQL() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE candidaturas SET nif = %s, telefone = %s, foto_perfil = %s, documento = %s WHERE numero = %s",
+                (nif, telefone, foto_perfil, documento, numero)
+            )
+        connection.commit()
 
 #Apaga a candidatura, mas só se for deste utilizador
 def apagarCandidatura(numero, utilizador_id):
@@ -670,8 +715,9 @@ def candidatar():
     for campo in ["nif", "telefone"]:
         dados[campo] = request.form.get(campo, "").strip()
     foto = request.files.get("foto")
+    documento = request.files.get("documento")
 
-    erros = validarCandidatura(dados, foto)
+    erros = validarCandidatura(dados, foto, documento, True)
     if erros:
         return paginaMestrado(mestrado, dados, erros, 400)
 
@@ -683,12 +729,18 @@ def candidatar():
         os.makedirs(PASTA_FOTOS, exist_ok=True)
         foto.save(os.path.join(PASTA_FOTOS, nomeFoto))
 
+    #O documento é guardado com o número do utilizador e do mestrado como nome
+    nomeDocumento = str(session["user_id"]) + "_" + str(mestrado["id"]) + ".pdf"
+    os.makedirs(PASTA_DOCUMENTOS, exist_ok=True)
+    documento.save(os.path.join(PASTA_DOCUMENTOS, nomeDocumento))
+
     candidatura = {
         "utilizador_id": session["user_id"],
         "mestrado_id": mestrado["id"],
         "nif": dados["nif"],
         "telefone": dados["telefone"],
-        "foto_perfil": nomeFoto
+        "foto_perfil": nomeFoto,
+        "documento": nomeDocumento
     }
     numero = guardarCandidatura(candidatura)
 
@@ -730,6 +782,34 @@ def verCandidatura():
 
     return paginaCandidatura(candidatura, [], 200)
 
+@app.route('/verDocumento', methods=['GET'])
+def verDocumento():
+    logging.debug("Route /verDocumento called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    numero = request.args.get("numero", "")
+
+    candidatura = None
+    if valida(numero, REGEX_NUMERO):
+        candidatura = obterCandidatura(int(numero))
+
+    if not candidatura or not candidatura["documento"]:
+        return mensagem("Documento não encontrado", "Esta candidatura não tem nenhum documento.",
+                        404, "erro", url_for("listaMestrados"), "Voltar aos mestrados")
+
+    #O candidato só pode ver o seu documento; o júri pode ver todos
+    if candidatura["utilizador_id"] != session["user_id"] and not temPerfil("juri"):
+        return acessoNegado()
+
+    caminho = os.path.join(PASTA_DOCUMENTOS, candidatura["documento"])
+    if not os.path.exists(caminho):
+        return mensagem("Documento não encontrado", "O ficheiro do documento não existe no servidor.",
+                        404, "erro", url_for("verCandidatura", numero=candidatura["numero"]), "Voltar à candidatura")
+
+    return send_file(os.path.abspath(caminho), mimetype="application/pdf")
+
 #Mostra a candidatura e, para o júri, o formulário com os estados para onde ela pode passar
 def paginaCandidatura(candidatura, erros, codigo):
     opcoes = []
@@ -739,11 +819,15 @@ def paginaCandidatura(candidatura, erros, codigo):
     #O candidato pode eliminar a sua candidatura enquanto o estado o permitir
     pode_eliminar = candidatura["utilizador_id"] == session["user_id"] and candidatura["estado"] in ESTADOS_ELIMINAVEIS
 
+    #O candidato só pode editar a candidatura enquanto ela ainda não está em avaliação
+    pode_editar = candidatura["utilizador_id"] == session["user_id"] and candidatura["estado"] in ESTADOS_EDITAVEIS
+
     return render_template("CandidaturaT.html", candidatura=candidatura, estados=ESTADOS,
                            opcoes=opcoes, erros=erros, regexes=REGEXES,
                            vagas_cheias=candidatura["aceites"] >= candidatura["vagas"],
-                           pode_eliminar=pode_eliminar,
+                           pode_eliminar=pode_eliminar, pode_editar=pode_editar,
                            justificacao=obterJustificacao(candidatura["numero"]),
+                           historico=listarDecisoes(candidatura["numero"]), mostra_autor=temPerfil("juri"),
                            max_justificacao=MAX_JUSTIFICACAO), codigo
 
 @app.route('/decidirCandidatura', methods=['POST'])
@@ -837,7 +921,108 @@ def eliminarCandidatura():
         if os.path.exists(caminhoFoto):
             os.remove(caminhoFoto)
 
+    #Apaga também o documento, se existir
+    if candidatura["documento"]:
+        caminhoDocumento = os.path.join(PASTA_DOCUMENTOS, candidatura["documento"])
+        if os.path.exists(caminhoDocumento):
+            os.remove(caminhoDocumento)
+
     return redirect(url_for("minhasCandidaturas"))
+
+@app.route('/formEditaCandidatura', methods=['GET'])
+def formEditaCandidatura():
+    logging.debug("Route /formEditaCandidatura called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    if not temPerfil("candidato"):
+        return acessoNegado()
+
+    numero = request.args.get("numero", "")
+
+    candidatura = None
+    if valida(numero, REGEX_NUMERO):
+        candidatura = obterCandidatura(int(numero))
+
+    if not candidatura:
+        return mensagem("Candidatura não encontrada", "Não existe nenhuma candidatura com esse número.",
+                        404, "erro", url_for("minhasCandidaturas"), "Voltar às minhas candidaturas")
+
+    #Só se pode editar as próprias candidaturas
+    if candidatura["utilizador_id"] != session["user_id"]:
+        return acessoNegado()
+
+    #Só se pode editar enquanto o estado o permitir
+    if candidatura["estado"] not in ESTADOS_EDITAVEIS:
+        return mensagem("Não é possível editar", "Só se pode editar uma candidatura que ainda não está em avaliação.",
+                        409, "erro", url_for("verCandidatura", numero=candidatura["numero"]), "Voltar à candidatura")
+
+    dados = {"nif": candidatura["nif"], "telefone": candidatura["telefone"]}
+    return render_template("FormEditaCandidaturaT.html", candidatura=candidatura, regexes=REGEXES, dados=dados, erros=[])
+
+@app.route('/editaCandidatura', methods=['POST'])
+def editaCandidatura():
+    logging.debug("Route /editaCandidatura called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    if not temPerfil("candidato"):
+        return acessoNegado()
+
+    numero = request.form.get("numero", "")
+
+    candidatura = None
+    if valida(numero, REGEX_NUMERO):
+        candidatura = obterCandidatura(int(numero))
+
+    if not candidatura:
+        return mensagem("Candidatura não encontrada", "Não existe nenhuma candidatura com esse número.",
+                        404, "erro", url_for("minhasCandidaturas"), "Voltar às minhas candidaturas")
+
+    if candidatura["utilizador_id"] != session["user_id"]:
+        return acessoNegado()
+
+    if candidatura["estado"] not in ESTADOS_EDITAVEIS:
+        return mensagem("Não é possível editar", "Só se pode editar uma candidatura que ainda não está em avaliação.",
+                        409, "erro", url_for("verCandidatura", numero=candidatura["numero"]), "Voltar à candidatura")
+
+    dados = {}
+    for campo in ["nif", "telefone"]:
+        dados[campo] = request.form.get(campo, "").strip()
+    foto = request.files.get("foto")
+    documento = request.files.get("documento")
+
+    erros = validarCandidatura(dados, foto, documento, False)
+    if erros:
+        return render_template("FormEditaCandidaturaT.html", candidatura=candidatura, regexes=REGEXES,
+                               dados=dados, erros=erros), 400
+
+    #Se não vier uma foto nova, mantém-se a que já estava
+    nomeFoto = candidatura["foto_perfil"]
+    if foto and foto.filename:
+        extensao = os.path.splitext(foto.filename)[1].lower()
+        nomeFoto = str(session["user_id"]) + "_" + str(candidatura["mestrado_id"]) + extensao
+        os.makedirs(PASTA_FOTOS, exist_ok=True)
+        foto.save(os.path.join(PASTA_FOTOS, nomeFoto))
+
+        #Se a foto antiga tinha outra extensão, apaga-se
+        if candidatura["foto_perfil"] and candidatura["foto_perfil"] != nomeFoto:
+            caminhoAntigo = os.path.join(PASTA_FOTOS, candidatura["foto_perfil"])
+            if os.path.exists(caminhoAntigo):
+                os.remove(caminhoAntigo)
+
+    #Se não vier um documento novo, mantém-se o que já estava
+    nomeDocumento = candidatura["documento"]
+    if documento and documento.filename:
+        nomeDocumento = str(session["user_id"]) + "_" + str(candidatura["mestrado_id"]) + ".pdf"
+        os.makedirs(PASTA_DOCUMENTOS, exist_ok=True)
+        documento.save(os.path.join(PASTA_DOCUMENTOS, nomeDocumento))
+
+    atualizarCandidatura(candidatura["numero"], dados["nif"], dados["telefone"], nomeFoto, nomeDocumento)
+
+    return redirect(url_for("verCandidatura", numero=candidatura["numero"]))
 
 @app.route('/candidaturasMestrado', methods=['GET'])
 def candidaturasMestrado():

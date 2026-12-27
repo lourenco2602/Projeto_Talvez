@@ -41,6 +41,10 @@
 					<dd>{{ candidatura.nif }}</dd>
 					<dt>Telemóvel</dt>
 					<dd>{{ candidatura.telefone }}</dd>
+					{% if candidatura.documento %}
+					<dt>Documento</dt>
+					<dd><a href="{{ url_for('verDocumento', numero=candidatura.numero) }}" target="_blank">Abrir documento (PDF)</a></dd>
+					{% endif %}
 					<dt>Submetida em</dt>
 					<dd>{{ candidatura.data_submissao.strftime('%d/%m/%Y %H:%M') }}</dd>
 				</dl>
@@ -52,6 +56,36 @@
 						<li>{{ erro }}</li>
 						{% endfor %}
 					</ul>
+				</div>
+				{% endif %}
+
+				{% if historico %}
+				<h2>Histórico de decisões</h2>
+				<div class="tabela-scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Data</th>
+								<th>Decisão</th>
+								{% if mostra_autor %}
+								<th>Júri</th>
+								{% endif %}
+								<th>Justificação</th>
+							</tr>
+						</thead>
+						<tbody>
+							{% for d in historico %}
+							<tr>
+								<td>{{ d.data_decisao.strftime('%d/%m/%Y %H:%M') }}</td>
+								<td>{{ estados[d.estado_anterior] }} &rarr; {{ estados[d.estado_novo] }}</td>
+								{% if mostra_autor %}
+								<td>{{ d.autor_nome }}</td>
+								{% endif %}
+								<td>{% if d.justificacao %}{{ d.justificacao }}{% else %}-{% endif %}</td>
+							</tr>
+							{% endfor %}
+						</tbody>
+					</table>
 				</div>
 				{% endif %}
 
@@ -88,6 +122,10 @@
 
 					<button type="submit">Guardar decisão</button>
 				</form>
+				{% endif %}
+
+				{% if pode_editar %}
+				<p><a class="botao" href="{{ url_for('formEditaCandidatura', numero=candidatura.numero) }}">Editar candidatura</a></p>
 				{% endif %}
 
 				{% if pode_eliminar %}
