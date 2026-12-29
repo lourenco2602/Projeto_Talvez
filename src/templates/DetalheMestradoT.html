@@ -4,13 +4,15 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>{{ mestrado.nome }} - PgWeb LEIC</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='styles/estilo.css') }}">
 </head>
 <body>
 	{%include 'Header.html' %}
 
 	<main class="conteudo">
-		<section class="cartao">
+		<section class="cartao {% if mestrado.candidaturas_encerradas %}mestrado-fechado{% else %}mestrado-aberto{% endif %}">
 			<h1>{{ mestrado.nome }}</h1>
+			<p><span class="etiqueta">{% if mestrado.candidaturas_encerradas %}Candidaturas fechadas{% else %}Candidaturas abertas{% endif %}</span></p>
 			<p>{{ mestrado.descricao }}</p>
 
 			<dl class="dados">
@@ -20,6 +22,10 @@
 				<dd>{{ mestrado.vagas }}</dd>
 			</dl>
 
+			{% if mestrado.candidaturas_encerradas %}
+			<p><a class="botao" href="{{ url_for('listaAceites', id=mestrado.id) }}">Lista de aceites</a></p>
+			{% endif %}
+
 			{% if pode_avaliar %}
 			<p><a class="botao" href="{{ url_for('candidaturasMestrado', id=mestrado.id) }}">Ver candidaturas</a></p>
 			{% endif %}
@@ -28,7 +34,7 @@
 				{% if candidatura %}
 				<p>A tua candidatura está <strong>{{ estados[candidatura.estado] }}</strong>.</p>
 				<p><a class="botao" href="{{ url_for('verCandidatura', numero=candidatura.numero) }}">Ver candidatura</a></p>
-				{% else %}
+				{% elif not mestrado.candidaturas_encerradas %}
 				<h2>Candidatar-me</h2>
 
 				{% if erros %}
@@ -42,7 +48,7 @@
 				{% endif %}
 
 				<form method="post" action="{{ url_for('candidatar') }}" enctype="multipart/form-data"
-					onsubmit="return validaDados(this)"
+					onsubmit="return event.submitter.value === 'rascunho' || validaDados(this)"
 					data-regex-nif="{{ regexes.nif }}" data-regex-telefone="{{ regexes.telefone }}">
 					<input type="hidden" name="mestrado_id" value="{{ mestrado.id }}">
 
@@ -61,16 +67,15 @@
 					</div>
 
 					<div class="campo">
-						<label for="foto">Fotografia de perfil (opcional)</label>
-						<input type="file" id="foto" name="foto" accept=".jpg,.jpeg,.png,.gif,.webp">
+						<label for="documentos">Documentos (opcional)</label>
+						<input type="file" id="documentos" name="documentos" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" multiple>
+						<span class="ajuda">PDF ou imagens, até 10 ficheiros de 5 MB cada. Seleciona todos de uma vez (com a tecla Ctrl).</span>
 					</div>
 
-					<div class="campo">
-						<label for="documento">Documento (PDF, até 5 MB)</label>
-						<input type="file" id="documento" name="documento" accept=".pdf" required>
-					</div>
+					<p class="ajuda">Queres acabar mais tarde? Guarda um rascunho.</p>
 
 					<button type="submit">Candidatar-me</button>
+					<button type="submit" class="secundario" name="acao" value="rascunho" formnovalidate>Guardar rascunho</button>
 					<button type="reset" class="secundario">Limpar</button>
 				</form>
 				{% endif %}
@@ -80,7 +85,7 @@
 		</section>
 	</main>
 
-	{% if pode_candidatar and not candidatura %}
+	{% if pode_candidatar and not candidatura and not mestrado.candidaturas_encerradas %}
 	<script src="{{ url_for('static', filename='scripts/FormCandidatura.js') }}"></script>
 	{% endif %}
 </body>

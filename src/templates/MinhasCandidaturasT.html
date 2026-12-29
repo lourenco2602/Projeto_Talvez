@@ -4,6 +4,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>As minhas candidaturas - PgWeb LEIC</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='styles/estilo.css') }}">
 </head>
 <body>
 	{%include 'Header.html' %}
@@ -30,7 +31,7 @@
 						<td>{{ c.mestrado_nome }}</td>
 						<td>{{ c.ano_letivo }}</td>
 						<td>{{ estados[c.estado] }}</td>
-						<td>{{ c.data_submissao.strftime('%d/%m/%Y') }}</td>
+						<td>{% if c.estado == 'rascunho' %}-{% else %}{{ c.data_submissao.strftime('%d/%m/%Y') }}{% endif %}</td>
 					</tr>
 					{% endfor %}
 				</tbody>

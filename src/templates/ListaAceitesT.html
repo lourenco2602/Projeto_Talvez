@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Lista de aceites - {{ mestrado.nome }} - PgWeb LEIC</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='styles/estilo.css') }}">
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		<h1>Lista de aceites</h1>
+		<p>{{ mestrado.nome }} ({{ mestrado.ano_letivo }})</p>
+
+		{% if not publicada %}
+		<p class="alerta">A lista ainda não está disponível. Aparece quando as candidaturas estiverem encerradas e todas decididas.</p>
+		{% elif aceites %}
+		<div class="tabela-scroll">
+			<table>
+				<thead>
+					<tr>
+						<th>Lugar</th>
+						<th>Nome</th>
+						{% if mostra_pontuacao %}
+						<th>Pontuação</th>
+						{% endif %}
+					</tr>
+				</thead>
+				<tbody>
+					{% for a in aceites %}
+					<tr>
+						<td>{{ loop.index }}</td>
+						<td>{{ a.candidato_nome }}</td>
+						{% if mostra_pontuacao %}
+						<td>{{ a.pontuacao }}</td>
+						{% endif %}
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+		{% else %}
+		<p>Não há candidatos aceites neste mestrado.</p>
+		{% endif %}
+
+		<p><a href="{{ url_for('detalheMestrado', id=mestrado.id) }}">Voltar ao mestrado</a></p>
+	</main>
+</body>
+</html>

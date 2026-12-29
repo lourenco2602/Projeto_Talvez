@@ -4,6 +4,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Candidaturas - {{ mestrado.nome }} - PgWeb LEIC</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='styles/estilo.css') }}">
 </head>
 <body>
 	{%include 'Header.html' %}
@@ -11,6 +12,17 @@
 	<main class="conteudo">
 		<h1>Candidaturas</h1>
 		<p>{{ mestrado.nome }} ({{ mestrado.ano_letivo }}) &middot; {{ mestrado.aceites }} de {{ mestrado.vagas }} vagas preenchidas</p>
+
+		{% if mestrado.candidaturas_encerradas %}
+		<p class="alerta">Candidaturas encerradas.</p>
+		<p><a class="botao" href="{{ url_for('listaAceites', id=mestrado.id) }}">Lista de aceites</a></p>
+		{% else %}
+		<form method="post" action="{{ url_for('encerrarCandidaturas') }}"
+			onsubmit="return confirm('Queres mesmo encerrar as candidaturas? Não é possível voltar a abrir.');">
+			<input type="hidden" name="id" value="{{ mestrado.id }}">
+			<p><button type="submit">Encerrar candidaturas</button></p>
+		</form>
+		{% endif %}
 
 		{% if candidaturas %}
 		<div class="tabela-scroll">
@@ -41,6 +53,7 @@
 		<p>Este mestrado ainda não tem candidaturas.</p>
 		{% endif %}
 
+		<p><a href="{{ url_for('formCriterios', id=mestrado.id) }}">Critérios de avaliação</a></p>
 		<p><a href="{{ url_for('seriacaoMestrado', id=mestrado.id) }}">Ver seriação</a></p>
 		<p><a href="{{ url_for('detalheMestrado', id=mestrado.id) }}">Voltar ao mestrado</a></p>
 	</main>

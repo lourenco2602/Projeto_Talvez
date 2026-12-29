@@ -1,0 +1,513 @@
+/* ==========================================================
+   PgWeb LEIC - folha de estilos
+
+   1. Cores e medidas (muda aqui)
+   2. Base e texto
+   3. Header
+   4. Conteúdo e cartões
+   5. Formulários
+   6. Botões
+   7. Tabelas
+   8. Mensagens
+   9. Candidatura e fotografia
+      e mestrados abertos ou fechados
+  10. Ecrãs pequenos
+   ========================================================== */
+
+
+/* ---------- 1. Cores e medidas ---------- */
+
+:root {
+	/* Header do candidato, do júri e de quem não iniciou sessão */
+	--cor-header: #14506b;
+
+	/* Header do administrador */
+	--cor-header-admin: #7a1f3d;
+
+	/* Texto sobre o header */
+	--cor-header-texto: #ffffff;
+
+	/* Botões e ligações */
+	--cor-principal: #14506b;
+	--cor-principal-escura: #0d3a4f;
+
+	/* Página */
+	--cor-fundo: #f2f5f7;
+	--cor-cartao: #ffffff;
+	--cor-texto: #1d2830;
+	--cor-texto-suave: #5a6872;
+	--cor-linha: #d5dde3;
+
+	/* Mensagens */
+	--cor-erro: #a4262c;
+	--cor-erro-fundo: #fdecec;
+	--cor-ok: #1d6b3a;
+	--cor-ok-fundo: #e7f5ec;
+
+	/* Mestrados com candidaturas abertas e fechadas */
+	--cor-aberto: #1d6b3a;
+	--cor-aberto-fundo: #e7f5ec;
+	--cor-fechado: #5a6872;
+	--cor-fechado-fundo: #e6e9ec;
+
+	/* Medidas */
+	--raio: 6px;
+	--largura-maxima: 70rem;
+}
+
+
+/* ---------- 2. Base e texto ---------- */
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+/* Garante que os elementos com "hidden" ficam mesmo escondidos */
+[hidden] {
+	display: none !important;
+}
+
+body {
+	margin: 0;
+	font-family: "Segoe UI", system-ui, Arial, sans-serif;
+	font-size: 1rem;
+	line-height: 1.5;
+	background: var(--cor-fundo);
+	color: var(--cor-texto);
+}
+
+h1 {
+	margin: 0 0 1rem;
+	font-size: 1.75rem;
+	line-height: 1.2;
+}
+
+h2 {
+	margin: 2rem 0 0.75rem;
+	font-size: 1.25rem;
+}
+
+a {
+	color: var(--cor-principal);
+}
+
+a:hover {
+	color: var(--cor-principal-escura);
+}
+
+/* Contorno visível para quem navega com o teclado */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+	outline: 3px solid #e8a317;
+	outline-offset: 2px;
+}
+
+
+/* ---------- 3. Header ---------- */
+
+.topo {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem 2rem;
+	padding: 0.75rem 1.5rem;
+	background: var(--cor-header);
+	color: var(--cor-header-texto);
+}
+
+/* Só o administrador recebe esta classe */
+.topo.topo-admin {
+	background: var(--cor-header-admin);
+}
+
+.marca {
+	font-size: 1.25rem;
+	font-weight: 700;
+}
+
+.topo nav {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1.25rem;
+}
+
+.topo a {
+	color: var(--cor-header-texto);
+	text-decoration: none;
+}
+
+.topo nav a:hover {
+	text-decoration: underline;
+}
+
+.utilizador {
+	font-weight: 600;
+}
+
+/* Nome e tipo de utilizador, juntos do lado esquerdo */
+.identidade {
+	display: flex;
+	align-items: baseline;
+	gap: 0.6rem;
+}
+
+/* Tipo de utilizador: discreto, sem moldura */
+.tipo {
+	font-size: 0.8rem;
+	opacity: 0.7;
+}
+
+.topo form {
+	margin: 0;
+}
+
+.topo button.secundario {
+	background: transparent;
+	border-color: var(--cor-header-texto);
+	color: var(--cor-header-texto);
+}
+
+.topo button.secundario:hover {
+	background: rgba(255, 255, 255, 0.15);
+}
+
+
+/* ---------- 4. Conteúdo e cartões ---------- */
+
+.conteudo {
+	max-width: var(--largura-maxima);
+	margin: 0 auto;
+	padding: 2rem 1.5rem;
+}
+
+.cartao {
+	padding: 1.75rem;
+	background: var(--cor-cartao);
+	border: 1px solid var(--cor-linha);
+	border-radius: var(--raio);
+}
+
+/* Usado no login, no registo e nas mensagens */
+.cartao.estreito {
+	max-width: 30rem;
+	margin: 0 auto;
+}
+
+.rodape-formulario {
+	margin: 1.5rem 0 0;
+	padding-top: 1rem;
+	border-top: 1px solid var(--cor-linha);
+}
+
+
+/* ---------- 5. Formulários ---------- */
+
+.campo {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	margin-bottom: 1rem;
+}
+
+label {
+	font-weight: 600;
+}
+
+input,
+select,
+textarea {
+	font: inherit;
+	padding: 0.5rem 0.65rem;
+	background: #ffffff;
+	color: var(--cor-texto);
+	border: 1px solid #9aa8b2;
+	border-radius: var(--raio);
+}
+
+.campo input,
+.campo select,
+.campo textarea {
+	width: 100%;
+}
+
+textarea {
+	resize: vertical;
+}
+
+.ajuda {
+	color: var(--cor-texto-suave);
+	font-size: 0.9rem;
+}
+
+.erro-campo {
+	color: var(--cor-erro);
+	font-size: 0.9rem;
+}
+
+/* Pesquisa na lista de mestrados */
+.barra {
+	margin-bottom: 0.5rem;
+}
+
+.pesquisa {
+	display: flex;
+	flex-direction: column;
+	max-width: 22rem;
+}
+
+
+/* ---------- 6. Botões ---------- */
+
+button,
+.botao {
+	display: inline-block;
+	padding: 0.5rem 1rem;
+	font: inherit;
+	font-weight: 600;
+	text-decoration: none;
+	background: var(--cor-principal);
+	color: #ffffff;
+	border: 1px solid var(--cor-principal);
+	border-radius: var(--raio);
+	cursor: pointer;
+}
+
+button:hover,
+.botao:hover {
+	background: var(--cor-principal-escura);
+	color: #ffffff;
+}
+
+button.secundario {
+	background: #ffffff;
+	color: var(--cor-principal);
+}
+
+button.secundario:hover {
+	background: var(--cor-fundo);
+}
+
+
+/* ---------- 7. Tabelas ---------- */
+
+/* Em ecrãs pequenos a tabela desliza para o lado */
+.tabela-scroll {
+	overflow-x: auto;
+	margin-bottom: 1.5rem;
+}
+
+table {
+	width: 100%;
+	border-collapse: collapse;
+	background: var(--cor-cartao);
+}
+
+th,
+td {
+	padding: 0.65rem 0.8rem;
+	text-align: left;
+	border-bottom: 1px solid var(--cor-linha);
+}
+
+th {
+	background: #e4ebef;
+}
+
+tbody tr:hover {
+	background: #f6f9fa;
+}
+
+/* Botões de ordenação: parecem texto do cabeçalho */
+th button,
+th button:hover {
+	padding: 0;
+	background: none;
+	border: none;
+	color: var(--cor-texto);
+}
+
+th button:hover {
+	text-decoration: underline;
+}
+
+th form,
+td form {
+	display: flex;
+	gap: 0.5rem;
+	margin: 0;
+}
+
+td input {
+	width: 100%;
+}
+
+td .botao {
+	margin: 0.15rem 0;
+	padding: 0.3rem 0.7rem;
+	font-size: 0.9rem;
+}
+
+
+/* ---------- 8. Mensagens ---------- */
+
+.alerta {
+	padding: 0.75rem 1rem;
+	margin-bottom: 1rem;
+	background: var(--cor-fundo);
+	border: 1px solid var(--cor-linha);
+	border-radius: var(--raio);
+}
+
+.alerta ul {
+	margin: 0;
+	padding-left: 1.2rem;
+}
+
+.alerta.erro {
+	background: var(--cor-erro-fundo);
+	border-color: var(--cor-erro);
+	color: var(--cor-erro);
+}
+
+.alerta.ok {
+	background: var(--cor-ok-fundo);
+	border-color: var(--cor-ok);
+	color: var(--cor-ok);
+}
+
+
+/* ---------- 9. Candidatura e fotografia ---------- */
+
+.cartao.aluno {
+	display: flex;
+	align-items: flex-start;
+	gap: 2rem;
+}
+
+.cartao.aluno > div:last-child {
+	flex: 1;
+	min-width: 0;
+}
+
+.foto,
+.foto-vazia {
+	flex-shrink: 0;
+	width: 9rem;
+	height: 9rem;
+	border-radius: 50%;
+}
+
+.foto {
+	object-fit: cover;
+}
+
+.foto-vazia {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #e4ebef;
+	color: var(--cor-principal);
+	font-size: 3.5rem;
+	font-weight: 700;
+}
+
+/* Lista de dados: nome do campo à esquerda, valor à direita */
+.dados {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 0.4rem 1.5rem;
+}
+
+.dados dt {
+	color: var(--cor-texto-suave);
+}
+
+.dados dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+
+/* ---------- Mestrados abertos e fechados ---------- */
+
+.etiqueta {
+	display: inline-block;
+	padding: 0.1rem 0.6rem;
+	border: 1px solid currentColor;
+	border-radius: 999px;
+	font-size: 0.8rem;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.mestrado-aberto .etiqueta {
+	background: var(--cor-aberto-fundo);
+	color: var(--cor-aberto);
+}
+
+.mestrado-fechado .etiqueta {
+	background: var(--cor-fechado-fundo);
+	color: var(--cor-fechado);
+}
+
+/* Risca colorida à esquerda da linha na lista */
+tr.mestrado-aberto td:first-child {
+	border-left: 5px solid var(--cor-aberto);
+}
+
+tr.mestrado-fechado td:first-child {
+	border-left: 5px solid var(--cor-fechado);
+}
+
+/* Linha de um mestrado fechado fica cinzenta */
+tbody tr.mestrado-fechado,
+tbody tr.mestrado-fechado:hover {
+	background: var(--cor-fechado-fundo);
+	color: var(--cor-fechado);
+}
+
+/* Cartão da página de detalhes */
+.cartao.mestrado-aberto {
+	border-top: 6px solid var(--cor-aberto);
+}
+
+.cartao.mestrado-fechado {
+	border-top: 6px solid var(--cor-fechado);
+}
+
+
+/* ---------- 10. Ecrãs pequenos ---------- */
+
+@media (max-width: 40rem) {
+	.conteudo {
+		padding: 1rem;
+	}
+
+	.cartao {
+		padding: 1.25rem;
+	}
+
+	.cartao.aluno {
+		flex-direction: column;
+	}
+
+	.cartao.aluno > div:last-child {
+		width: 100%;
+	}
+
+	.dados {
+		grid-template-columns: 1fr;
+		gap: 0;
+	}
+
+	.dados dd {
+		margin-bottom: 0.6rem;
+	}
+}

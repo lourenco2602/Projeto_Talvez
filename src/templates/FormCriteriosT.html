@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Critérios de avaliação - PgWeb LEIC</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='styles/estilo.css') }}">
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		<section class="cartao">
+			<h1>Critérios de avaliação</h1>
+			<p>{{ mestrado.nome }} ({{ mestrado.ano_letivo }})</p>
+			<p class="ajuda">Define até 6 critérios. A soma dos pesos tem de ser 100. As linhas vazias são ignoradas.</p>
+
+			{% if erros %}
+			<div class="alerta erro" role="alert">
+				<ul>
+					{% for erro in erros %}
+					<li>{{ erro }}</li>
+					{% endfor %}
+				</ul>
+			</div>
+			{% endif %}
+
+			{% if bloqueado %}
+			<p class="ajuda">Já há candidaturas avaliadas com estes critérios, por isso já não se podem alterar.</p>
+			{% endif %}
+
+			<form method="post" action="{{ url_for('guardaCriterios') }}">
+				<input type="hidden" name="id" value="{{ mestrado.id }}">
+
+				<div class="tabela-scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Critério</th>
+								<th>Peso (%)</th>
+							</tr>
+						</thead>
+						<tbody>
+							{% for linha in linhas %}
+							<tr>
+								<td><input type="text" name="designacao_{{ loop.index0 }}" value="{{ linha.designacao }}"
+									maxlength="100" aria-label="Critério {{ loop.index }}"></td>
+								<td><input type="text" name="peso_{{ loop.index0 }}" value="{{ linha.peso }}"
+									maxlength="3" inputmode="numeric" aria-label="Peso do critério {{ loop.index }}"></td>
+							</tr>
+							{% endfor %}
+						</tbody>
+					</table>
+				</div>
+
+				{% if not bloqueado %}
+				<button type="submit">Guardar critérios</button>
+				{% endif %}
+			</form>
+
+			<p class="rodape-formulario"><a href="{{ url_for('candidaturasMestrado', id=mestrado.id) }}">Voltar às candidaturas</a></p>
+		</section>
+	</main>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Reclamações - PgWeb LEIC</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='styles/estilo.css') }}">
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		<h1>Reclamações</h1>
+		<p class="ajuda">As reclamações pendentes aparecem primeiro.</p>
+
+		{% if reclamacoes %}
+		<div class="tabela-scroll">
+			<table>
+				<thead>
+					<tr>
+						<th>Número</th>
+						<th>Candidatura</th>
+						<th>Candidato</th>
+						<th>Mestrado</th>
+						<th>Data</th>
+						<th>Estado</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for r in reclamacoes %}
+					<tr>
+						<td>{{ r.numero }}</td>
+						<td><a href="{{ url_for('verCandidatura', numero=r.candidatura_numero) }}">{{ r.candidatura_numero }}</a></td>
+						<td>{{ r.candidato_nome }}</td>
+						<td>{{ r.mestrado_nome }}</td>
+						<td>{{ r.data_submissao.strftime('%d/%m/%Y') }}</td>
+						<td>{{ estados[r.estado] }}</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+		{% else %}
+		<p>Ainda não há reclamações.</p>
+		{% endif %}
+	</main>
+</body>
+</html>

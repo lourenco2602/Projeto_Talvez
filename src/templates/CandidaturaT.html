@@ -4,6 +4,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Candidatura {{ candidatura.numero }} - PgWeb LEIC</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='styles/estilo.css') }}">
 </head>
 <body>
 	{%include 'Header.html' %}
@@ -24,6 +25,10 @@
 					({{ candidatura.ano_letivo }})
 				</p>
 
+				{% if candidatura.estado == 'rascunho' %}
+				<p class="alerta">Esta candidatura ainda não foi submetida, por isso o júri não a vê.</p>
+				{% endif %}
+
 				<dl class="dados">
 					<dt>Estado</dt>
 					<dd><strong>{{ estados[candidatura.estado] }}</strong></dd>
@@ -41,12 +46,18 @@
 					<dd>{{ candidatura.nif }}</dd>
 					<dt>Telemóvel</dt>
 					<dd>{{ candidatura.telefone }}</dd>
-					{% if candidatura.documento %}
-					<dt>Documento</dt>
-					<dd><a href="{{ url_for('verDocumento', numero=candidatura.numero) }}" target="_blank">Abrir documento (PDF)</a></dd>
+					{% if documentos %}
+					<dt>Documentos</dt>
+					<dd>
+						{% for nome in documentos %}
+						<div><a href="{{ url_for('verDocumento', numero=candidatura.numero, nome=nome) }}" target="_blank">{{ nome }}</a></div>
+						{% endfor %}
+					</dd>
 					{% endif %}
+					{% if candidatura.estado != 'rascunho' %}
 					<dt>Submetida em</dt>
 					<dd>{{ candidatura.data_submissao.strftime('%d/%m/%Y %H:%M') }}</dd>
+					{% endif %}
 				</dl>
 
 				{% if erros %}
@@ -56,6 +67,32 @@
 						<li>{{ erro }}</li>
 						{% endfor %}
 					</ul>
+				</div>
+				{% endif %}
+
+				{% if notas %}
+				<h2>Avaliação por critério</h2>
+				<div class="tabela-scroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Critério</th>
+								<th>Peso</th>
+								<th>Nota</th>
+							</tr>
+						</thead>
+						<tbody>
+							{% for k in criterios %}
+							{% if k.id in notas %}
+							<tr>
+								<td>{{ k.designacao }}</td>
+								<td>{{ k.peso }}%</td>
+								<td>{{ notas[k.id] }}</td>
+							</tr>
+							{% endif %}
+							{% endfor %}
+						</tbody>
+					</table>
 				</div>
 				{% endif %}
 
@@ -89,6 +126,76 @@
 				</div>
 				{% endif %}
 
+				{% if reclamacao %}
+				<h2>Reclamação</h2>
+				<dl class="dados">
+					<dt>Estado</dt>
+					<dd>{{ estados_reclamacao[reclamacao.estado] }}</dd>
+					<dt>Data</dt>
+					<dd>{{ reclamacao.data_submissao.strftime('%d/%m/%Y %H:%M') }}</dd>
+					<dt>Fundamentação</dt>
+					<dd>{{ reclamacao.fundamentacao }}</dd>
+					{% set anexos = [] %}
+					{% for nome in documentos if nome.startswith('reclamacao_') %}
+					{% set _ = anexos.append(nome) %}
+					{% endfor %}
+					{% if anexos %}
+					<dt>Documentos</dt>
+					<dd>
+						{% for nome in anexos %}
+						<div><a href="{{ url_for('verDocumento', numero=candidatura.numero, nome=nome) }}" target="_blank">{{ nome }}</a></div>
+						{% endfor %}
+					</dd>
+					{% endif %}
+					{% if reclamacao.resposta %}
+					<dt>Resposta</dt>
+					<dd>{{ reclamacao.resposta }}</dd>
+					{% endif %}
+				</dl>
+				{% endif %}
+
+				{% if pode_reclamar %}
+				<h2>Apresentar reclamação</h2>
+				<form method="post" action="{{ url_for('apresentarReclamacao') }}" enctype="multipart/form-data">
+					<input type="hidden" name="numero" value="{{ candidatura.numero }}">
+
+					<div class="campo">
+						<label for="fundamentacao">Fundamentação</label>
+						<textarea id="fundamentacao" name="fundamentacao" rows="4" maxlength="{{ max_reclamacao }}" required>{{ request.form.get('fundamentacao', '') }}</textarea>
+					</div>
+
+					<div class="campo">
+						<label for="documentos">Documentos (opcional)</label>
+						<input type="file" id="documentos" name="documentos" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" multiple>
+						<span class="ajuda">PDF ou imagens, até 10 ficheiros de 5 MB cada.</span>
+					</div>
+
+					<button type="submit">Enviar reclamação</button>
+				</form>
+				{% endif %}
+
+				{% if pode_responder %}
+				<h2>Responder à reclamação</h2>
+				<form method="post" action="{{ url_for('responderReclamacao') }}">
+					<input type="hidden" name="numero" value="{{ candidatura.numero }}">
+
+					<div class="campo">
+						<label for="estado_reclamacao">Decisão</label>
+						<select id="estado_reclamacao" name="estado" required>
+							<option value="deferida">{{ estados_reclamacao['deferida'] }}</option>
+							<option value="indeferida">{{ estados_reclamacao['indeferida'] }}</option>
+						</select>
+					</div>
+
+					<div class="campo">
+						<label for="resposta">Resposta</label>
+						<textarea id="resposta" name="resposta" rows="4" maxlength="{{ max_reclamacao }}" required></textarea>
+					</div>
+
+					<button type="submit">Guardar resposta</button>
+				</form>
+				{% endif %}
+
 				{% if opcoes %}
 				<h2>Decisão do júri</h2>
 				{% if vagas_cheias %}
@@ -98,21 +205,25 @@
 				<form method="post" action="{{ url_for('decidirCandidatura') }}">
 					<input type="hidden" name="numero" value="{{ candidatura.numero }}">
 
+					{% if criterios %}
+					{% for k in criterios %}
 					<div class="campo">
-						<label for="estado">Novo estado</label>
-						<select id="estado" name="estado" required>
-							{% for opcao in opcoes %}
-							<option value="{{ opcao }}">{{ estados[opcao] }}</option>
-							{% endfor %}
-						</select>
+						<label for="nota_{{ k.id }}">{{ k.designacao }} ({{ k.peso }}%)</label>
+						<input type="text" id="nota_{{ k.id }}" name="nota_{{ k.id }}" pattern="{{ regexes.pontuacao }}"
+							placeholder="17,5" inputmode="decimal">
+						{% if loop.last %}
+						<span class="ajuda">Notas de 0 a 20, obrigatórias para aceitar ou rejeitar. A pontuação final é calculada com os pesos.</span>
+						{% endif %}
 					</div>
-
+					{% endfor %}
+					{% else %}
 					<div class="campo">
 						<label for="pontuacao">Pontuação (0 a 20)</label>
 						<input type="text" id="pontuacao" name="pontuacao" pattern="{{ regexes.pontuacao }}"
 							placeholder="17,5" inputmode="decimal">
-						<span class="ajuda">Obrigatória para aceitar, pôr em lista de espera ou rejeitar.</span>
+						<span class="ajuda">Obrigatória para aceitar ou rejeitar.</span>
 					</div>
+					{% endif %}
 
 					<div class="campo">
 						<label for="justificacao">Justificação</label>
@@ -120,12 +231,22 @@
 						<span class="ajuda">Obrigatória para aceitar ou rejeitar.</span>
 					</div>
 
+					<div class="campo">
+						<label for="estado">Decisão</label>
+						<select id="estado" name="estado" required>
+							<option value="">Escolhe uma opção</option>
+							{% for opcao in opcoes %}
+							<option value="{{ opcao }}">{{ estados[opcao] }}</option>
+							{% endfor %}
+						</select>
+					</div>
+
 					<button type="submit">Guardar decisão</button>
 				</form>
 				{% endif %}
 
 				{% if pode_editar %}
-				<p><a class="botao" href="{{ url_for('formEditaCandidatura', numero=candidatura.numero) }}">Editar candidatura</a></p>
+				<p><a class="botao" href="{{ url_for('formEditaCandidatura', numero=candidatura.numero) }}">{% if candidatura.estado == 'rascunho' %}Terminar candidatura{% else %}Editar candidatura{% endif %}</a></p>
 				{% endif %}
 
 				{% if pode_eliminar %}

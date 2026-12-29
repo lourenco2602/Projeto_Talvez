@@ -10,6 +10,7 @@ const podeAvaliar = (perfil === "juri" || perfil === "administrador");
 
 // Texto de cada estado da candidatura.
 const ESTADOS = {
+	rascunho: "Rascunho",
 	submetida: "Submetida",
 	em_avaliacao: "Em avaliação",
 	aceite: "Aceite",
@@ -106,7 +107,7 @@ function criarAcoes(mestrado) {
 	if (podeCandidatar) {
 		if (mestrado.candidatura_numero) {
 			celula.appendChild(criarLigacao("Ver candidatura", "/verCandidatura?numero=" + encodeURIComponent(mestrado.candidatura_numero)));
-		} else {
+		} else if (!mestrado.candidaturas_encerradas) {
 			celula.appendChild(criarLigacao("Candidatar", "/detalheMestrado?id=" + encodeURIComponent(mestrado.id)));
 		}
 		celula.appendChild(document.createTextNode(" "));
@@ -180,7 +181,14 @@ function mostrarTabela() {
 		const mestrado = visiveis[i];
 		const linha = document.createElement("tr");
 
-		criarCelula(linha, mestrado.nome, "td");
+		// O aspeto da linha muda conforme as candidaturas estejam abertas ou fechadas.
+		linha.className = mestrado.candidaturas_encerradas ? "mestrado-fechado" : "mestrado-aberto";
+
+		const celulaNome = criarCelula(linha, mestrado.nome + " ", "td");
+		const etiqueta = document.createElement("span");
+		etiqueta.className = "etiqueta";
+		etiqueta.textContent = mestrado.candidaturas_encerradas ? "Fechadas" : "Abertas";
+		celulaNome.appendChild(etiqueta);
 		criarCelula(linha, mestrado.ano_letivo, "td");
 		criarCelula(linha, mestrado.vagas, "td");
 		if (podeCandidatar) {

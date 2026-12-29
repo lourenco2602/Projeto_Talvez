@@ -3,14 +3,15 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Editar candidatura - PgWeb LEIC</title>
+	<title>{% if candidatura.estado == 'rascunho' %}Terminar{% else %}Editar{% endif %} candidatura - PgWeb LEIC</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='styles/estilo.css') }}">
 </head>
 <body>
 	{%include 'Header.html' %}
 
 	<main class="conteudo">
 		<section class="cartao">
-			<h1>Editar candidatura</h1>
+			<h1>{% if candidatura.estado == 'rascunho' %}Terminar{% else %}Editar{% endif %} candidatura</h1>
 			<p>{{ candidatura.mestrado_nome }} ({{ candidatura.ano_letivo }})</p>
 
 			{% if erros %}
@@ -24,7 +25,7 @@
 			{% endif %}
 
 			<form method="post" action="{{ url_for('editaCandidatura') }}" enctype="multipart/form-data"
-				onsubmit="return validaDados(this)"
+				onsubmit="return event.submitter.value === 'rascunho' || validaDados(this)"
 				data-regex-nif="{{ regexes.nif }}" data-regex-telefone="{{ regexes.telefone }}">
 				<input type="hidden" name="numero" value="{{ candidatura.numero }}">
 
@@ -42,19 +43,32 @@
 					<span class="erro-campo" hidden>Usa o formato +351 912345678.</span>
 				</div>
 
-				<div class="campo">
-					<label for="foto">Fotografia de perfil (opcional)</label>
-					<input type="file" id="foto" name="foto" accept=".jpg,.jpeg,.png,.gif,.webp">
-					<span class="ajuda">Se não escolheres uma foto nova, mantém-se a atual.</span>
-				</div>
+				{% if documentos %}
+				<p><strong>Documentos atuais</strong> (marca os que queres remover)</p>
+				{% for nome in documentos %}
+				<p>
+					<input type="checkbox" id="remover_{{ loop.index }}" name="remover" value="{{ nome }}">
+					<label for="remover_{{ loop.index }}">{{ nome }}</label>
+				</p>
+				{% endfor %}
+				{% endif %}
 
 				<div class="campo">
-					<label for="documento">Documento (PDF, até 5 MB)</label>
-					<input type="file" id="documento" name="documento" accept=".pdf">
-					<span class="ajuda">Se não escolheres um documento novo, mantém-se o atual.</span>
+					<label for="documentos">Juntar documentos</label>
+					<input type="file" id="documentos" name="documentos" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" multiple>
+					<span class="ajuda">PDF ou imagens, até 10 ficheiros de 5 MB cada. Seleciona todos de uma vez (com a tecla Ctrl).</span>
 				</div>
 
+				{% if candidatura.estado == 'rascunho' %}
+				{% if candidatura.candidaturas_encerradas %}
+				<p class="alerta">As candidaturas estão encerradas: este rascunho já não pode ser submetido.</p>
+				{% else %}
+				<button type="submit">Submeter candidatura</button>
+				{% endif %}
+				<button type="submit" class="secundario" name="acao" value="rascunho" formnovalidate>Guardar rascunho</button>
+				{% else %}
 				<button type="submit">Guardar</button>
+				{% endif %}
 			</form>
 
 			<p class="rodape-formulario"><a href="{{ url_for('verCandidatura', numero=candidatura.numero) }}">Voltar à candidatura</a></p>

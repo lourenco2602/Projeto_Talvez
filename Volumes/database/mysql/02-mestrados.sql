@@ -11,6 +11,7 @@ CREATE TABLE mestrados (
     ano_letivo CHAR(9) NOT NULL,
     vagas INT NOT NULL,
     fim_reclamacoes DATE NULL,
+    candidaturas_encerradas BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (nome, ano_letivo),
     CHECK (vagas > 0)
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
