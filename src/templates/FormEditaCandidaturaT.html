@@ -25,7 +25,6 @@
 			{% endif %}
 
 			<form method="post" action="{{ url_for('editaCandidatura') }}" enctype="multipart/form-data"
-				onsubmit="return event.submitter.value === 'rascunho' || validaDados(this)"
 				data-regex-nif="{{ regexes.nif }}" data-regex-telefone="{{ regexes.telefone }}">
 				<input type="hidden" name="numero" value="{{ candidatura.numero }}">
 
@@ -63,11 +62,11 @@
 				{% if candidatura.candidaturas_encerradas %}
 				<p class="alerta">As candidaturas estão encerradas: este rascunho já não pode ser submetido.</p>
 				{% else %}
-				<button type="submit">Submeter candidatura</button>
+				<button type="submit" onclick="return validaDados(this.form)">Submeter candidatura</button>
 				{% endif %}
 				<button type="submit" class="secundario" name="acao" value="rascunho" formnovalidate>Guardar rascunho</button>
 				{% else %}
-				<button type="submit">Guardar</button>
+				<button type="submit" onclick="return validaDados(this.form)">Guardar</button>
 				{% endif %}
 			</form>
 

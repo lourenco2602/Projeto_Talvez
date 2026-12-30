@@ -48,7 +48,6 @@
 				{% endif %}
 
 				<form method="post" action="{{ url_for('candidatar') }}" enctype="multipart/form-data"
-					onsubmit="return event.submitter.value === 'rascunho' || validaDados(this)"
 					data-regex-nif="{{ regexes.nif }}" data-regex-telefone="{{ regexes.telefone }}">
 					<input type="hidden" name="mestrado_id" value="{{ mestrado.id }}">
 
@@ -74,7 +73,7 @@
 
 					<p class="ajuda">Queres acabar mais tarde? Guarda um rascunho.</p>
 
-					<button type="submit">Candidatar-me</button>
+					<button type="submit" onclick="return validaDados(this.form)">Candidatar-me</button>
 					<button type="submit" class="secundario" name="acao" value="rascunho" formnovalidate>Guardar rascunho</button>
 					<button type="reset" class="secundario">Limpar</button>
 				</form>

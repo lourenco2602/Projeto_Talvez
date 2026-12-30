@@ -198,6 +198,7 @@ def validarDocumentos(documentos):
         if not valida(extensao, REGEX_EXTENSAO_DOCUMENTO):
             erros.append(f"{documento.filename}: só são aceites PDF e imagens (jpg, png, gif ou webp).")
             continue
+        #Para saber o tamanho: vai ao fim do ficheiro, lê a posição e volta ao início
         documento.seek(0, os.SEEK_END)
         tamanho = documento.tell()
         documento.seek(0)
@@ -229,8 +230,10 @@ def listarDocumentos(candidatura):
     if not candidatura["documento"]:
         return []
     caminho = os.path.join(PASTA_DOCUMENTOS, candidatura["documento"])
+    #Caso normal: é uma pasta, devolvem-se os nomes dos ficheiros lá dentro
     if os.path.isdir(caminho):
         return sorted(os.listdir(caminho))
+    #Candidatura antiga: é um só ficheiro
     if os.path.isfile(caminho):
         return [candidatura["documento"]]
     return []
@@ -245,6 +248,7 @@ def guardarDocumentos(pasta, documentos, prefixo=""):
         base = prefixo + (secure_filename(base)[:80] or "documento")
         extensao = extensao.lower()
         nome = base + extensao
+        #Se já existir um ficheiro com este nome, fica nome_2, nome_3, ...
         contador = 2
         while os.path.exists(os.path.join(destino, nome)):
             nome = f"{base}_{contador}{extensao}"
@@ -559,17 +563,6 @@ def guardarResposta(candidatura_numero, estado, resposta, juri_id):
                 "WHERE candidatura_numero = %s AND estado IN ('submetida', 'em_analise')",
                 (estado, resposta, juri_id, candidatura_numero)
             )
-            #Se a reclamação for deferida, a candidatura volta a ser avaliada
-            if cursor.rowcount == 1 and estado == "deferida":
-                cursor.execute(
-                    "INSERT INTO decisoes (candidatura_numero, autor_id, tipo, estado_anterior, estado_novo, justificacao) "
-                    "SELECT numero, %s, 'alteracao_decisao', estado, 'em_avaliacao', %s FROM candidaturas WHERE numero = %s",
-                    (juri_id, resposta, candidatura_numero)
-                )
-                cursor.execute(
-                    "UPDATE candidaturas SET estado = 'em_avaliacao' WHERE numero = %s",
-                    (candidatura_numero,)
-                )
         connection.commit()
 
 #As reclamações pendentes aparecem primeiro
@@ -1163,6 +1156,12 @@ def responderReclamacao():
 
     guardarResposta(candidatura["numero"], estado, resposta, session["user_id"])
 
+    #Se a reclamação for deferida, a candidatura volta a ser avaliada
+    #A resposta à reclamação fica no histórico como justificação
+    if estado == "deferida":
+        atualizarEstado(candidatura["numero"], candidatura["estado"], "em_avaliacao",
+                        candidatura["pontuacao"], session["user_id"], resposta)
+
     return redirect(url_for("verCandidatura", numero=candidatura["numero"]))
 
 @app.route('/listaReclamacoes', methods=['GET'])
@@ -1244,8 +1243,12 @@ def paginaCandidatura(candidatura, erros, codigo):
     pode_responder = (temPerfil("juri") and reclamacao is not None
                       and reclamacao["estado"] in ESTADOS_RECLAMACAO_PENDENTES)
 
+    #Os documentos enviados com a reclamação têm "reclamacao_" no início do nome
+    documentos = listarDocumentos(candidatura)
+    anexos = [nome for nome in documentos if nome.startswith("reclamacao_")]
+
     return render_template("CandidaturaT.html", candidatura=candidatura, estados=ESTADOS,
-                           documentos=listarDocumentos(candidatura),
+                           documentos=documentos, anexos=anexos,
                            opcoes=opcoes, erros=erros, regexes=REGEXES,
                            vagas_cheias=candidatura["aceites"] >= candidatura["vagas"],
                            pode_eliminar=pode_eliminar, pode_editar=pode_editar,
