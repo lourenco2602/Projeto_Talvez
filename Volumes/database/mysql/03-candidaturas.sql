@@ -5,7 +5,7 @@ SET NAMES utf8mb4;
 -- O UNIQUE (utilizador_id, mestrado_id) impede candidatar-se duas vezes ao mesmo
 -- mestrado: se for rejeitado, o candidato usa o recurso em vez de uma nova candidatura.
 -- O estado é alterado pelo júri (as transições permitidas são verificadas no Flask).
--- A pontuação (0 a 20) é atribuída pelo júri e serve para ordenar a lista de espera.
+-- A pontuação (0 a 20) é atribuída pelo júri e serve para ordenar a lista de seriação.
 CREATE TABLE candidaturas (
     numero INT AUTO_INCREMENT PRIMARY KEY,
     utilizador_id INT NOT NULL,

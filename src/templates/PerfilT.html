@@ -23,8 +23,11 @@
 			</div>
 			{% endif %}
 
-			<h2>Dados pessoais</h2>
-			<p class="ajuda">O NIF e o telemóvel aparecem já preenchidos quando te candidatas.</p>
+			<h2 id="dados">Dados pessoais</h2>
+			{% if aviso and aviso[0] == 'dados' %}
+			<p class="alerta guardado" role="status">&#10003; {{ aviso[1] }}</p>
+			{% endif %}
+			<p class="ajuda">Estes dados aparecem já preenchidos quando te candidatas.</p>
 			<form method="post" action="{{ url_for('guardarDados') }}">
 				<div class="campo">
 					<label for="primeiro_nome">Nome</label>
@@ -49,7 +52,10 @@
 				<button type="submit">Guardar dados</button>
 			</form>
 
-			<h2>Habilitações académicas</h2>
+			<h2 id="habilitacoes">Habilitações académicas</h2>
+			{% if aviso and aviso[0] == 'habilitacoes' %}
+			<p class="alerta guardado" role="status">&#10003; {{ aviso[1] }}</p>
+			{% endif %}
 			<p class="ajuda">Normalmente é pedida a licenciatura (ou equivalente) já concluída, com a média final. Adiciona também outros graus que tenhas. É obrigatória pelo menos uma habilitação para submeter uma candidatura.</p>
 
 			{% if habilitacoes %}
@@ -109,7 +115,10 @@
 				<button type="submit">Adicionar habilitação</button>
 			</form>
 
-			<h2>Os meus documentos</h2>
+			<h2 id="documentos-perfil">Os meus documentos</h2>
+			{% if aviso and aviso[0] == 'documentos-perfil' %}
+			<p class="alerta guardado" role="status">&#10003; {{ aviso[1] }}</p>
+			{% endif %}
 			<p>Documentos normalmente pedidos numa candidatura a mestrado:</p>
 			<ul>
 				<li>Certificado de habilitações ou diploma, com a média final</li>

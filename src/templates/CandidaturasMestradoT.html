@@ -16,12 +16,6 @@
 		{% if mestrado.candidaturas_encerradas %}
 		<p class="alerta">Candidaturas encerradas.</p>
 		<p><a class="botao" href="{{ url_for('listaAceites', id=mestrado.id) }}">Lista de aceites</a></p>
-		{% else %}
-		<form method="post" action="{{ url_for('encerrarCandidaturas') }}"
-			onsubmit="return confirm('Queres mesmo encerrar as candidaturas? Não é possível voltar a abrir.');">
-			<input type="hidden" name="id" value="{{ mestrado.id }}">
-			<p><button type="submit">Encerrar candidaturas</button></p>
-		</form>
 		{% endif %}
 
 		{% if candidaturas %}
@@ -56,6 +50,14 @@
 		<p><a href="{{ url_for('formCriterios', id=mestrado.id) }}">Critérios de avaliação</a></p>
 		<p><a href="{{ url_for('seriacaoMestrado', id=mestrado.id) }}">Ver seriação</a></p>
 		<p><a href="{{ url_for('detalheMestrado', id=mestrado.id) }}">Voltar ao mestrado</a></p>
+
+		{% if not mestrado.candidaturas_encerradas %}
+		<form class="encerrar" method="post" action="{{ url_for('encerrarCandidaturas') }}"
+			onsubmit="return confirm('Queres mesmo encerrar as candidaturas? Não é possível voltar a abrir.');">
+			<input type="hidden" name="id" value="{{ mestrado.id }}">
+			<p><button type="submit" class="botao-encerrar">Encerrar candidaturas</button></p>
+		</form>
+		{% endif %}
 	</main>
 </body>
 </html>

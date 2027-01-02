@@ -212,9 +212,9 @@
 				{% endif %}
 
 				{% if opcoes %}
-				<h2>Decisão do júri</h2>
-				{% if vagas_cheias %}
-				<p class="ajuda">Todas as vagas deste mestrado já estão preenchidas, por isso não é possível aceitar mais candidaturas.</p>
+				<h2>{% if candidatura.estado in ['aceite', 'rejeitada'] %}Alterar decisão{% else %}Decisão do júri{% endif %}</h2>
+				{% if vagas_cheias and candidatura.estado != 'aceite' %}
+				<p class="ajuda">As vagas estão todas preenchidas. Para aceitar esta candidatura, altera primeiro a decisão de um candidato aceite na <a href="{{ url_for('seriacaoMestrado', id=candidatura.mestrado_id) }}">lista de seriação</a>.</p>
 				{% endif %}
 
 				<form method="post" action="{{ url_for('decidirCandidatura') }}">

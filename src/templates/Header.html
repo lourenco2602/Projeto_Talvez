@@ -11,24 +11,32 @@
 			{% if session.get('perfil') in ['juri', 'administrador'] %}
 				<a href="{{ url_for('listaReclamacoes') }}">Reclamações</a>
 			{% endif %}
-			{% if session.get('perfil') in ['candidato', 'administrador'] %}
-				<a href="{{ url_for('minhasCandidaturas') }}">As minhas candidaturas</a>
-			{% endif %}
 			{% if session.get('perfil') == 'administrador' %}
 				<a href="{{ url_for('formCriaMestrado') }}">Adicionar mestrado</a>
 				<a href="{{ url_for('listaUtilizadores')}}">Listar Utilizadores</a>
 			{% endif %}
-			{% if session.get('perfil') in ['candidato', 'administrador'] %}
-				<a class="utilizador" href="{{ url_for('perfilCandidato') }}" title="A minha área">{{ session.get('user_nome') }}</a>
-			{% else %}
-				<span class="utilizador">{{ session.get('user_nome') }}</span>
-			{% endif %}
-			<form method="post" action="{{ url_for('logout') }}">
-				<button type="submit" class="secundario">Terminar sessão</button>
-			</form>
-			{% else %}
-				<a href="{{ url_for('login') }}">Iniciar sessão</a>
-				<a href="{{ url_for('registo') }}">Criar conta</a>
+			<!-- Ao clicar no nome abre-se o menu; o details faz isso sem precisar de JavaScript -->
+			<details class="menu-utilizador">
+				<summary class="utilizador">{{ session.get('user_nome') }} &#9662;</summary>
+				<div class="menu">
+					{% if session.get('perfil') in ['candidato', 'administrador'] %}
+						<a href="{{ url_for('perfilCandidato') }}">A minha área</a>
+						<a href="{{ url_for('minhasCandidaturas') }}">As minhas candidaturas</a>
+					{% endif %}
+					<form method="post" action="{{ url_for('logout') }}">
+						<button type="submit">Terminar sessão</button>
+					</form>
+				</div>
+			</details>
 		{% endif %}
 	</nav>
 </header>
+<script>
+	// Fecha o menu do nome quando se clica fora dele.
+	document.addEventListener("click", function(evento) {
+		const menu = document.querySelector(".menu-utilizador");
+		if (menu && !menu.contains(evento.target)) {
+			menu.open = false;
+		}
+	});
+</script>

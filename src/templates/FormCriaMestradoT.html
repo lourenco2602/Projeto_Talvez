@@ -30,14 +30,14 @@
 
 				<div class="campo">
 					<label for="descricao">Descrição</label>
-					<textarea id="descricao" name="descricao" rows="5" required>{{ dados.get('descricao', '') }}</textarea>
+					<textarea maxlength="5000" id="descricao" name="descricao" rows="5" required>{{ dados.get('descricao', '') }}</textarea>
 				</div>
 
 				<div class="campo">
 					<label for="ano_letivo">Ano letivo</label>
 					<input type="text" id="ano_letivo" name="ano_letivo" value="{{ dados.get('ano_letivo', '') }}"
 						pattern="{{ regexes.ano_letivo }}" placeholder="2026/2027" maxlength="9" required>
-					<span class="erro-campo" hidden>Usa o formato 2026/2027.</span>
+					<span class="erro-campo" hidden>Usa o formato 2026/2027, com o ano letivo atual ou um futuro.</span>
 				</div>
 
 				<div class="campo">

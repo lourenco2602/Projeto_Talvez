@@ -151,6 +151,106 @@ textarea:focus-visible {
 	font-weight: 600;
 }
 
+/* Menu que cai quando se clica no nome */
+.menu-utilizador {
+	position: relative;
+}
+
+/* O nome parece um botão */
+.menu-utilizador summary {
+	padding: 0.4rem 0.9rem;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.14);
+	cursor: pointer;
+	list-style: none;
+}
+
+.menu-utilizador summary:hover,
+.menu-utilizador[open] summary {
+	background: rgba(255, 255, 255, 0.28);
+}
+
+.menu-utilizador summary::-webkit-details-marker {
+	display: none;
+}
+
+.menu {
+	position: absolute;
+	top: calc(100% + 0.8rem);
+	right: 0;
+	z-index: 10;
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	min-width: 15rem;
+	padding: 0.5rem;
+	background: var(--cor-cartao);
+	border-radius: 14px;
+	box-shadow: 0 14px 35px rgba(0, 0, 0, 0.22);
+	animation: descer 0.18s ease-out;
+}
+
+/* Pequena seta a apontar para o nome */
+.menu::before {
+	content: "";
+	position: absolute;
+	top: -6px;
+	right: 1.5rem;
+	width: 12px;
+	height: 12px;
+	background: var(--cor-cartao);
+	transform: rotate(45deg);
+}
+
+@keyframes descer {
+	from { opacity: 0; transform: translateY(-8px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+/* Dentro do menu o texto é escuro, porque o fundo é branco */
+.topo .menu a,
+.topo .menu button {
+	display: block;
+	width: 100%;
+	margin: 0;
+	padding: 0.65rem 0.9rem;
+	background: none;
+	border: 0;
+	border-radius: 8px;
+	color: var(--cor-texto);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition: background 0.15s, padding 0.15s;
+}
+
+/* Ao passar o rato, a opção fica destacada e desliza um pouco */
+.topo .menu a:hover {
+	background: #e6f0f5;
+	color: var(--cor-principal);
+	padding-left: 1.2rem;
+	text-decoration: none;
+}
+
+.menu form {
+	margin-top: 0.25rem;
+	padding-top: 0.5rem;
+	border-top: 1px solid var(--cor-linha);
+}
+
+/* Terminar sessão: negrito e a vermelho */
+.topo .menu button {
+	background: var(--cor-erro-fundo);
+	color: var(--cor-erro);
+	font-weight: 700;
+	text-align: center;
+}
+
+.topo .menu button:hover {
+	background: var(--cor-erro);
+	color: #ffffff;
+}
+
 /* Nome e tipo de utilizador, juntos do lado esquerdo */
 .identidade {
 	display: flex;
@@ -493,6 +593,14 @@ tbody tr.mestrado-fechado:hover {
 }
 
 
+/* ---------- Campos preenchidos com o perfil ---------- */
+
+.do-perfil input {
+	background: #eaf4f9;
+	border-color: var(--cor-principal);
+}
+
+
 /* ---------- Estado da candidatura ---------- */
 
 .estado-aceite,
@@ -516,23 +624,61 @@ tbody tr.mestrado-fechado:hover {
 }
 
 
-/* ---------- Campos preenchidos com os dados do perfil ---------- */
+/* ---------- Confirmação de que foi gravado ---------- */
 
-.campo.do-perfil input {
-	background: #eaf3f8;
-	border-color: var(--cor-principal);
-	border-left-width: 5px;
+.alerta.guardado {
+	background: var(--cor-ok-fundo);
+	border: 2px solid var(--cor-ok);
+	color: var(--cor-ok);
+	font-weight: 700;
+	animation: aparecer 1.2s ease-out;
 }
 
-/* Etiqueta ao lado do nome do campo */
-.campo.do-perfil label::after {
-	content: "Do teu perfil";
-	margin-left: 0.5rem;
-	padding: 0.05rem 0.5rem;
-	border: 1px solid currentColor;
-	border-radius: 999px;
-	color: var(--cor-principal);
-	font-size: 0.75rem;
+/* A mensagem cresce e ganha um brilho verde quando aparece */
+@keyframes aparecer {
+	0% { opacity: 0; transform: scale(0.96); }
+	30% { opacity: 1; transform: scale(1.02); box-shadow: 0 0 0 6px var(--cor-ok-fundo); }
+	100% { transform: scale(1); box-shadow: none; }
+}
+
+/* O botão afunda um pouco quando é clicado */
+button:active {
+	transform: translateY(2px);
+}
+
+
+/* ---------- Candidatar com as candidaturas fechadas ---------- */
+
+.botao.botao-fechado,
+.botao.botao-fechado:hover {
+	background: var(--cor-fechado-fundo);
+	border: 2px solid var(--cor-fechado);
+	color: var(--cor-fechado);
+	text-decoration: line-through;
+	text-decoration-color: var(--cor-erro);
+	text-decoration-thickness: 2px;
+	cursor: not-allowed;
+}
+
+
+/* ---------- Encerrar candidaturas ---------- */
+
+/* Vermelho, para se distinguir dos outros botões */
+/* Fica no fim da página, encostado à direita */
+.encerrar {
+	text-align: right;
+}
+
+button.botao-encerrar {
+	background: var(--cor-erro);
+	border-color: var(--cor-erro);
+	color: #ffffff;
+	font-weight: 700;
+}
+
+button.botao-encerrar:hover {
+	background: #7d1b20;
+	border-color: #7d1b20;
 }
 
 

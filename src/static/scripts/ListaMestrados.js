@@ -14,7 +14,6 @@ const ESTADOS = {
 	submetida: "Submetida",
 	em_avaliacao: "Em avaliação",
 	aceite: "Aceite",
-	lista_espera: "Lista de espera",
 	rejeitada: "Rejeitada"
 };
 
@@ -89,6 +88,16 @@ function criarLigacao(texto, endereco) {
 	return ligacao;
 }
 
+// Botão riscado e sem ligação, para quando as candidaturas já fecharam.
+function criarBotaoFechado(texto) {
+	const botao = document.createElement("span");
+	botao.className = "botao botao-fechado";
+	botao.title = "As candidaturas já fecharam";
+	botao.setAttribute("aria-disabled", "true");
+	botao.textContent = texto;
+	return botao;
+}
+
 // Escolhe os botões de cada linha conforme o perfil e o estado da candidatura.
 function criarAcoes(mestrado) {
 	const celula = document.createElement("td");
@@ -98,6 +107,8 @@ function criarAcoes(mestrado) {
 			celula.appendChild(criarLigacao("Ver candidatura", "/verCandidatura?numero=" + encodeURIComponent(mestrado.candidatura_numero)));
 		} else if (!mestrado.candidaturas_encerradas) {
 			celula.appendChild(criarLigacao("Candidatar", "/detalheMestrado?id=" + encodeURIComponent(mestrado.id)));
+		} else {
+			celula.appendChild(criarBotaoFechado("Candidatar"));
 		}
 		celula.appendChild(document.createTextNode(" "));
 	}

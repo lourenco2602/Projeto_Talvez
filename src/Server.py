@@ -82,14 +82,16 @@ ESTADOS = {
     "submetida": "Submetida",
     "em_avaliacao": "Em avaliação",
     "aceite": "Aceite",
-    "lista_espera": "Lista de espera",
     "rejeitada": "Rejeitada"
 }
 
 #Para que estados o júri pode passar uma candidatura, a partir do estado atual
 TRANSICOES = {
     "submetida": ["em_avaliacao"],
-    "em_avaliacao": ["aceite", "rejeitada"]
+    "em_avaliacao": ["aceite", "rejeitada"],
+    #Uma decisão já tomada pode ser alterada (ou só a pontuação), sempre com justificação
+    "aceite": ["aceite", "rejeitada"],
+    "rejeitada": ["rejeitada", "aceite"]
 }
 
 #Estados em que o candidato pode eliminar a sua candidatura (depois de aceite ou rejeitada já não)
@@ -136,6 +138,8 @@ if not chaveSecreta:
     chaveSecreta = secrets.token_hex(32)
     logging.warning("SECRET_KEY não definida: foi gerada uma chave temporária.")
 app.config["SECRET_KEY"] = chaveSecreta
+#O browser não envia a sessão em formulários vindos de outros sites
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 #Cria e verifica os tokens dos links de confirmação
 serializer = URLSafeTimedSerializer(chaveSecreta, salt="confirmar-conta")
@@ -179,6 +183,13 @@ def destinoSeguro(destino):
 #
 # Validação dos dados no servidor (com as mesmas expressões regulares do browser)
 #
+#Primeiro ano do ano letivo atual: o ano letivo começa em setembro
+def anoLetivoAtual():
+    hoje = date.today()
+    if hoje.month >= 9:
+        return hoje.year
+    return hoje.year - 1
+
 def validarMestrado(dados):
     erros = []
 
@@ -186,8 +197,16 @@ def validarMestrado(dados):
         erros.append("Nome: indica um nome com até 150 caracteres.")
     if not dados["descricao"]:
         erros.append("Descrição: não pode estar vazia.")
+    elif len(dados["descricao"]) > 5000:
+        erros.append("Descrição: no máximo 5000 caracteres.")
     if not valida(dados["ano_letivo"], REGEX_ANO_LETIVO):
         erros.append("Ano letivo: usa o formato 2026/2027.")
+    #O segundo ano tem de ser o ano a seguir ao primeiro
+    elif int(dados["ano_letivo"][5:]) != int(dados["ano_letivo"][:4]) + 1:
+        erros.append("Ano letivo: o segundo ano tem de ser o seguinte ao primeiro (ex.: 2026/2027).")
+    elif int(dados["ano_letivo"][:4]) < anoLetivoAtual():
+        atual = anoLetivoAtual()
+        erros.append(f"Ano letivo: não pode ser anterior a {atual}/{atual + 1}.")
     if not valida(dados["vagas"], REGEX_VAGAS):
         erros.append("Vagas: indica um número entre 1 e 999.")
 
@@ -294,6 +313,8 @@ def validarRegisto(dados, password, confirmar):
 
     if not valida(dados["nome"], REGEX_NOME):
         erros.append("Nome inválido: usa só letras, espaços, apóstrofos e hífenes.")
+    elif len(dados["nome"]) > 100:
+        erros.append("Nome: no máximo 100 caracteres.")
     if not valida(dados["email"], REGEX_EMAIL):
         erros.append("E-mail inválido.")
 
@@ -488,6 +509,8 @@ def atualizarEstado(numero, estado_anterior, estado, pontuacao, autor_id, justif
     tipo = "admissao"
     if estado == "em_avaliacao":
         tipo = "avaliacao"
+    elif estado_anterior in ESTADOS_DECIDIDOS:
+        tipo = "alteracao_decisao"
 
     with connectMySQL() as connection:
         with connection.cursor() as cursor:
@@ -948,6 +971,19 @@ def preencherNome(pessoais):
         if len(partes) > 1:
             pessoais["sobrenome"] = partes[1]
 
+#Mensagens que confirmam o que foi feito: secção onde aparecem e texto
+AVISOS_PERFIL = {
+    "dados": ("dados", "Dados pessoais guardados."),
+    "habilitacao": ("habilitacoes", "Habilitação adicionada."),
+    "habilitacao_removida": ("habilitacoes", "Habilitação removida."),
+    "documentos": ("documentos-perfil", "Documentos enviados."),
+    "documento_removido": ("documentos-perfil", "Documento removido.")
+}
+
+#Volta à área do candidato, na secção certa, com a mensagem de confirmação
+def voltarAoPerfil(aviso):
+    return redirect(url_for("perfilCandidato", guardado=aviso, _anchor=AVISOS_PERFIL[aviso][0]))
+
 #Mostra a área do candidato
 def paginaPerfil(dados, erros, codigo, pessoais=None):
     #Se não vieram dados do formulário, mostram-se os que estão guardados
@@ -957,6 +993,7 @@ def paginaPerfil(dados, erros, codigo, pessoais=None):
 
     return render_template("PerfilT.html", dados=dados, erros=erros, graus=GRAUS, regexes=REGEXES,
                            pessoais=pessoais,
+                           aviso=AVISOS_PERFIL.get(request.args.get("guardado")),
                            habilitacoes=listarHabilitacoes(session["user_id"]),
                            documentos=listarDocumentosPerfil(session["user_id"]),
                            bloqueado=perfilBloqueado(session["user_id"])), codigo
@@ -995,7 +1032,7 @@ def guardarDados():
     #O nome que aparece no topo também muda
     session["user_nome"] = pessoais["primeiro_nome"] + " " + pessoais["sobrenome"]
 
-    return redirect(url_for("perfilCandidato"))
+    return voltarAoPerfil("dados")
 
 @app.route('/juntarDocumentosPerfil', methods=['POST'])
 def juntarDocumentosPerfil():
@@ -1020,7 +1057,7 @@ def juntarDocumentosPerfil():
 
     guardarDocumentos(pastaPerfil(session["user_id"]), documentos)
 
-    return redirect(url_for("perfilCandidato"))
+    return voltarAoPerfil("documentos")
 
 @app.route('/removerDocumentoPerfil', methods=['POST'])
 def removerDocumentoPerfil():
@@ -1037,7 +1074,7 @@ def removerDocumentoPerfil():
     if nome in listarDocumentosPerfil(session["user_id"]):
         os.remove(os.path.join(PASTA_DOCUMENTOS, pastaPerfil(session["user_id"]), nome))
 
-    return redirect(url_for("perfilCandidato"))
+    return voltarAoPerfil("documento_removido")
 
 @app.route('/juntarHabilitacao', methods=['POST'])
 def juntarHabilitacao():
@@ -1059,7 +1096,7 @@ def juntarHabilitacao():
 
     guardarHabilitacao(session["user_id"], dados)
 
-    return redirect(url_for("perfilCandidato"))
+    return voltarAoPerfil("habilitacao")
 
 @app.route('/removerHabilitacao', methods=['POST'])
 def removerHabilitacao():
@@ -1082,7 +1119,7 @@ def removerHabilitacao():
     if valida(id, REGEX_NUMERO):
         apagarHabilitacao(int(id), session["user_id"])
 
-    return redirect(url_for("perfilCandidato"))
+    return voltarAoPerfil("habilitacao_removida")
 
 #Cada candidato só vê os documentos do seu perfil; o júri vê as cópias que vão nas candidaturas
 @app.route('/verDocumentoPerfil', methods=['GET'])
@@ -1300,14 +1337,14 @@ def paginaMestrado(mestrado, dados, erros, codigo, escolhidos=None):
     if escolhidos is None:
         escolhidos = documentos_perfil
 
-    #Dados do perfil, para destacar os campos que vêm de lá
+    #Serve para destacar os campos que vieram do perfil
     perfil = obterDadosPessoais(session["user_id"])
     preencherNome(perfil)
 
-    return render_template("DetalheMestradoT.html", mestrado=mestrado,
+    return render_template("DetalheMestradoT.html", mestrado=mestrado, perfil=perfil,
                            habilitacoes=listarHabilitacoes(session["user_id"]),
                            documentos_perfil=documentos_perfil, escolhidos=escolhidos, candidatura=candidatura,
-                           estados=ESTADOS, regexes=REGEXES, dados=dados, erros=erros, perfil=perfil,
+                           estados=ESTADOS, regexes=REGEXES, dados=dados, erros=erros,
                            pode_candidatar=temPerfil("candidato"), pode_avaliar=temPerfil("juri")), codigo
 
 @app.route('/candidatar', methods=['POST'])
@@ -1510,6 +1547,11 @@ def responderReclamacao():
     resposta = request.form.get("resposta", "").strip()
     erros = []
 
+    #Um administrador que também se candidatou não pode avaliar a própria candidatura
+    if candidatura["utilizador_id"] == session["user_id"]:
+        return mensagem("Não é possível", "Não podes avaliar a tua própria candidatura.",
+                        403, "erro", url_for("verCandidatura", numero=candidatura["numero"]), "Voltar à candidatura")
+
     reclamacao = obterReclamacao(candidatura["numero"])
     if not reclamacao or reclamacao["estado"] not in ESTADOS_RECLAMACAO_PENDENTES:
         erros.append("Não há nenhuma reclamação pendente nesta candidatura.")
@@ -1590,12 +1632,15 @@ def paginaCandidatura(candidatura, erros, codigo):
     if temPerfil("juri"):
         opcoes = TRANSICOES.get(candidatura["estado"], [])
 
-
     #O candidato só pode editar a candidatura enquanto ela ainda não está em avaliação
     pode_editar = candidatura["utilizador_id"] == session["user_id"] and candidatura["estado"] in ESTADOS_EDITAVEIS
 
     #O candidato pode reclamar se já houver decisão, o prazo estiver aberto e ainda não tiver reclamado
     reclamacao = obterReclamacao(candidatura["numero"])
+    #Com uma reclamação por responder, o júri responde primeiro a essa. Ninguém avalia a própria candidatura
+    propria = candidatura["utilizador_id"] == session["user_id"]
+    if propria or (reclamacao and reclamacao["estado"] in ESTADOS_RECLAMACAO_PENDENTES):
+        opcoes = []
     #Uma candidatura com reclamação (mesmo reaberta) já não se pode eliminar
     pode_eliminar = (candidatura["utilizador_id"] == session["user_id"]
                      and candidatura["estado"] in ESTADOS_ELIMINAVEIS
@@ -1616,7 +1661,7 @@ def paginaCandidatura(candidatura, erros, codigo):
                      and prazoReclamacoesAberto(limite))
 
     #O júri só pode responder se a reclamação ainda estiver pendente
-    pode_responder = (temPerfil("juri") and reclamacao is not None
+    pode_responder = (temPerfil("juri") and not propria and reclamacao is not None
                       and reclamacao["estado"] in ESTADOS_RECLAMACAO_PENDENTES)
 
     #Os documentos enviados com a reclamação têm "reclamacao_" no início do nome
@@ -1664,9 +1709,18 @@ def decidirCandidatura():
     justificacao = request.form.get("justificacao", "").strip()
     erros = []
 
+    #Um administrador que também se candidatou não pode avaliar a própria candidatura
+    if candidatura["utilizador_id"] == session["user_id"]:
+        return mensagem("Não é possível", "Não podes avaliar a tua própria candidatura.",
+                        403, "erro", url_for("verCandidatura", numero=candidatura["numero"]), "Voltar à candidatura")
+
     #O estado novo tem de ser um dos que a tabela de transições permite
     if novoEstado not in TRANSICOES.get(candidatura["estado"], []):
         erros.append("Não é possível passar esta candidatura para esse estado.")
+
+    reclamacao = obterReclamacao(candidatura["numero"])
+    if reclamacao and reclamacao["estado"] in ESTADOS_RECLAMACAO_PENDENTES:
+        erros.append("Há uma reclamação por responder: responde-lhe antes de alterar a decisão.")
 
     #Para decidir (aceitar ou rejeitar) é preciso uma pontuação entre 0 e 20
     #Se o mestrado tem critérios, a pontuação é a média das notas ponderada pelos pesos
@@ -1692,7 +1746,8 @@ def decidirCandidatura():
             erros.append("Pontuação: indica um valor entre 0 e 20.")
 
     #Não se pode aceitar mais candidatos do que as vagas do mestrado
-    if novoEstado == "aceite" and candidatura["aceites"] >= candidatura["vagas"]:
+    if (novoEstado == "aceite" and candidatura["estado"] != "aceite"
+            and candidatura["aceites"] >= candidatura["vagas"]):
         erros.append("Todas as vagas deste mestrado já estão preenchidas.")
 
     #Para aceitar ou rejeitar é preciso justificar a decisão
@@ -1763,12 +1818,12 @@ def paginaEditar(candidatura, dados, erros, codigo, escolhidos):
         if nome not in documentos:
             documentos_perfil.append(nome)
 
-    #Dados do perfil, para destacar os campos que vêm de lá
+    #Serve para destacar os campos que vieram do perfil
     perfil = obterDadosPessoais(session["user_id"])
     preencherNome(perfil)
 
-    return render_template("FormEditaCandidaturaT.html", candidatura=candidatura, regexes=REGEXES,
-                           dados=dados, erros=erros, perfil=perfil, documentos=documentos,
+    return render_template("FormEditaCandidaturaT.html", candidatura=candidatura, regexes=REGEXES, perfil=perfil,
+                           dados=dados, erros=erros, documentos=documentos,
                            documentos_perfil=documentos_perfil, escolhidos=escolhidos,
                            habilitacoes=listarHabilitacoes(session["user_id"])), codigo
 
@@ -1844,7 +1899,7 @@ def editaCandidatura():
         dados[campo] = request.form.get(campo, "").strip()
     documentos = documentosEnviados()
     atuais = listarDocumentos(candidatura)
-    remover = [nome for nome in request.form.getlist("remover") if nome in atuais]
+    remover = [nome for nome in atuais if nome in request.form.getlist("remover")]
     escolhidos = []
     for nome in documentosEscolhidos():
         if nome not in atuais:
