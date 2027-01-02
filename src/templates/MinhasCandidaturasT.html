@@ -30,7 +30,7 @@
 						<td><a href="{{ url_for('verCandidatura', numero=c.numero) }}">{{ c.numero }}</a></td>
 						<td>{{ c.mestrado_nome }}</td>
 						<td>{{ c.ano_letivo }}</td>
-						<td>{{ estados[c.estado] }}</td>
+						<td><span class="estado-{{ c.estado }}">{{ estados[c.estado] }}</span></td>
 						<td>{% if c.estado == 'rascunho' %}-{% else %}{{ c.data_submissao.strftime('%d/%m/%Y') }}{% endif %}</td>
 					</tr>
 					{% endfor %}

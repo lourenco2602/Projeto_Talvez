@@ -25,3 +25,19 @@ const telefone = document.getElementById("telefone");
 
 nif.addEventListener("input", function() { mostraErro(nif); });
 telefone.addEventListener("input", function() { mostraErro(telefone); });
+
+// Destaca os campos cujo valor é igual ao que está no perfil.
+// Se o candidato alterar o valor, o destaque desaparece.
+function marcaPerfil(campo) {
+	const igual = campo.value !== "" && campo.value === campo.dataset.perfil;
+	campo.parentElement.classList.toggle("do-perfil", igual);
+}
+
+document.querySelectorAll("input[data-perfil]").forEach(function(campo) {
+	marcaPerfil(campo);
+	campo.addEventListener("input", function() { marcaPerfil(campo); });
+	// O botão "Limpar" só repõe os valores depois do evento, daí o setTimeout
+	campo.form.addEventListener("reset", function() {
+		setTimeout(function() { marcaPerfil(campo); });
+	});
+});

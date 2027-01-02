@@ -24,34 +24,23 @@ function pedirLogin() {
 	window.location.href = "/login?next=" + encodeURIComponent(destino);
 }
 
-// Escolhe a forma de fazer o pedido ao servidor.
+// Pede os mestrados ao servidor (AJAX com XMLHttpRequest) e desenha a tabela.
 function carregarMestrados() {
 	document.getElementById("estado").textContent = "A carregar...";
 	document.getElementById("tabelaMestrados").textContent = "";
-	carregarComAjax();
-}
 
-// Guarda os mestrados recebidos e desenha a tabela.
-function receberMestrados(lista) {
-	mestrados = lista;
-	mostrarTabela();
-}
-
-// Faz o pedido AJAX clássico com XMLHttpRequest.
-function carregarComAjax() {
 	const pedido = new XMLHttpRequest();
 	pedido.open("GET", "/listaMestradosRaw");
 
 	pedido.onload = function () {
 		if (pedido.status === 200) {
 			try {
-				receberMestrados(JSON.parse(pedido.responseText));
+				mestrados = JSON.parse(pedido.responseText);
+				mostrarTabela();
 			} catch (erro) {
 				// Se a sessão terminou, o servidor responde com a página de login em vez de JSON.
 				pedirLogin();
 			}
-		} else if (pedido.status === 401) {
-			pedirLogin();
 		} else {
 			mostrarErro();
 		}
@@ -196,7 +185,11 @@ function mostrarTabela() {
 			if (mestrado.candidatura_estado) {
 				texto = ESTADOS[mestrado.candidatura_estado];
 			}
-			criarCelula(linha, texto, "td");
+			const celulaEstado = criarCelula(linha, "", "td");
+			const textoEstado = document.createElement("span");
+			textoEstado.className = "estado-" + mestrado.candidatura_estado;
+			textoEstado.textContent = texto;
+			celulaEstado.appendChild(textoEstado);
 		}
 		linha.appendChild(criarAcoes(mestrado));
 		corpo.appendChild(linha);

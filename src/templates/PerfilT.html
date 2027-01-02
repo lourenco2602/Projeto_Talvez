@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>A minha área - PgWeb LEIC</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='styles/estilo.css') }}">
+</head>
+<body>
+	{%include 'Header.html' %}
+
+	<main class="conteudo">
+		<section class="cartao">
+			<h1>A minha área</h1>
+
+			{% if erros %}
+			<div class="alerta erro" role="alert">
+				<ul>
+					{% for erro in erros %}
+					<li>{{ erro }}</li>
+					{% endfor %}
+				</ul>
+			</div>
+			{% endif %}
+
+			<h2>Dados pessoais</h2>
+			<p class="ajuda">O NIF e o telemóvel aparecem já preenchidos quando te candidatas.</p>
+			<form method="post" action="{{ url_for('guardarDados') }}">
+				<div class="campo">
+					<label for="primeiro_nome">Nome</label>
+					<input type="text" id="primeiro_nome" name="primeiro_nome" value="{{ pessoais.primeiro_nome }}" pattern="{{ regexes.nome }}" maxlength="100" autocomplete="given-name" required>
+				</div>
+				<div class="campo">
+					<label for="sobrenome">Sobrenome</label>
+					<input type="text" id="sobrenome" name="sobrenome" value="{{ pessoais.sobrenome }}" pattern="{{ regexes.nome }}" maxlength="100" autocomplete="family-name" required>
+				</div>
+				<div class="campo">
+					<label for="morada">Morada</label>
+					<input type="text" id="morada" name="morada" value="{{ pessoais.morada }}" maxlength="200" autocomplete="street-address">
+				</div>
+				<div class="campo">
+					<label for="nif">NIF</label>
+					<input type="text" id="nif" name="nif" value="{{ pessoais.nif }}" pattern="{{ regexes.nif }}" maxlength="9" inputmode="numeric">
+				</div>
+				<div class="campo">
+					<label for="telefone">Telemóvel</label>
+					<input type="tel" id="telefone" name="telefone" value="{{ pessoais.telefone }}" pattern="{{ regexes.telefone }}" placeholder="+351 912345678">
+				</div>
+				<button type="submit">Guardar dados</button>
+			</form>
+
+			<h2>Habilitações académicas</h2>
+			<p class="ajuda">Normalmente é pedida a licenciatura (ou equivalente) já concluída, com a média final. Adiciona também outros graus que tenhas. É obrigatória pelo menos uma habilitação para submeter uma candidatura.</p>
+
+			{% if habilitacoes %}
+			<div class="tabela-scroll">
+				<table>
+					<thead>
+						<tr><th>Grau</th><th>Curso</th><th>Instituição</th><th>Ano</th><th>Média</th><th></th></tr>
+					</thead>
+					<tbody>
+						{% for h in habilitacoes %}
+						<tr>
+							<td>{{ h.grau }}</td>
+							<td>{{ h.curso }}</td>
+							<td>{{ h.instituicao }}</td>
+							<td>{{ h.ano_conclusao }}</td>
+							<td>{{ h.media }}</td>
+							<td>
+								{% if not bloqueado %}
+								<form method="post" action="{{ url_for('removerHabilitacao') }}">
+									<input type="hidden" name="id" value="{{ h.id }}">
+									<button type="submit" class="secundario">Remover</button>
+								</form>
+								{% endif %}
+							</td>
+						</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			</div>
+			{% endif %}
+
+			<form method="post" action="{{ url_for('juntarHabilitacao') }}">
+				<div class="campo">
+					<label for="grau">Grau</label>
+					<select id="grau" name="grau" required>
+						{% for g in graus %}
+						<option value="{{ g }}"{% if g == dados.get('grau', 'Licenciatura') %} selected{% endif %}>{{ g }}</option>
+						{% endfor %}
+					</select>
+				</div>
+				<div class="campo">
+					<label for="curso">Curso</label>
+					<input type="text" id="curso" name="curso" value="{{ dados.get('curso', '') }}" maxlength="150" required>
+				</div>
+				<div class="campo">
+					<label for="instituicao">Instituição</label>
+					<input type="text" id="instituicao" name="instituicao" value="{{ dados.get('instituicao', '') }}" maxlength="150" required>
+				</div>
+				<div class="campo">
+					<label for="ano_conclusao">Ano de conclusão</label>
+					<input type="text" id="ano_conclusao" name="ano_conclusao" value="{{ dados.get('ano_conclusao', '') }}" pattern="{{ regexes.ano }}" maxlength="4" inputmode="numeric" required>
+				</div>
+				<div class="campo">
+					<label for="media">Média final (0 a 20)</label>
+					<input type="text" id="media" name="media" value="{{ dados.get('media', '') }}" pattern="{{ regexes.pontuacao }}" inputmode="decimal" required>
+				</div>
+				<button type="submit">Adicionar habilitação</button>
+			</form>
+
+			<h2>Os meus documentos</h2>
+			<p>Documentos normalmente pedidos numa candidatura a mestrado:</p>
+			<ul>
+				<li>Certificado de habilitações ou diploma, com a média final</li>
+				<li>Curriculum vitae atualizado</li>
+				<li>Carta de motivação</li>
+				<li>Comprovativos de experiência profissional, certificações, publicações e línguas, se existirem</li>
+				<li>Cartas de recomendação, quando o curso as pede</li>
+			</ul>
+			<p class="ajuda">A lista é indicativa: confirma sempre o edital do mestrado.</p>
+
+			{% for nome in documentos %}
+			<form method="post" action="{{ url_for('removerDocumentoPerfil') }}">
+				<p>
+					<a href="{{ url_for('verDocumentoPerfil', nome=nome) }}" target="_blank">{{ nome }}</a>
+					<input type="hidden" name="nome" value="{{ nome }}">
+					<button type="submit" class="secundario">Remover</button>
+				</p>
+			</form>
+			{% else %}
+			<p>Ainda não juntaste documentos.</p>
+			{% endfor %}
+
+			<form method="post" action="{{ url_for('juntarDocumentosPerfil') }}" enctype="multipart/form-data">
+				<div class="campo">
+					<label for="documentos">Juntar documentos</label>
+					<input type="file" id="documentos" name="documentos" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" multiple required>
+					<span class="ajuda">PDF ou imagens, até 10 ficheiros de 5 MB cada.</span>
+				</div>
+				<button type="submit">Enviar</button>
+			</form>
+		</section>
+	</main>
+</body>
+</html>

@@ -1,5 +1,4 @@
 @echo off
-echo off
 
 cd /d "%~dp0" || exit /b
 call ".\00-environment.bat"

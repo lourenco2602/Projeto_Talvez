@@ -7,7 +7,7 @@ import re
 import secrets
 import shutil
 import unicodedata
-from datetime import date
+from datetime import date, timedelta
 
 from flask import (Flask, jsonify, redirect, render_template, request,
                    send_file, session, url_for)
@@ -56,11 +56,11 @@ REGEX_TELEFONE = r"^\+351 9[0-9]{8}$"
 REGEX_EMAIL = r"^[A-Za-z0-9._%+\x2D]+@[A-Za-z0-9.\x2D]+\.[A-Za-z]{2,}$"
 REGEX_NIF = r"^[0-9]{9}$"
 REGEX_PASSWORD = r"^(?=.*[A-Za-z])(?=.*[0-9]).{8,}$"
-REGEX_EXTENSAO_FOTO = r"^\.(jpg|jpeg|png|gif|webp)$"
 REGEX_EXTENSAO_DOCUMENTO = r"^\.(pdf|jpg|jpeg|png|gif|webp)$"
 REGEX_PESO = r"^(100|[1-9][0-9]?)$"
 REGEX_ANO_LETIVO = r"^[0-9]{4}/[0-9]{4}$"
 REGEX_VAGAS = r"^[1-9][0-9]{0,2}$"
+REGEX_ANO = r"^[0-9]{4}$"
 REGEX_PONTUACAO = r"^(?:20(?:[.,]0{1,2})?|1?[0-9](?:[.,][0-9]{1,2})?)$"
 
 #Os templates recebem as expressões regulares neste dicionário
@@ -70,9 +70,9 @@ REGEXES = {
     "email": REGEX_EMAIL,
     "nif": REGEX_NIF,
     "password": REGEX_PASSWORD,
-    "extensao_foto": REGEX_EXTENSAO_FOTO,
     "ano_letivo": REGEX_ANO_LETIVO,
     "vagas": REGEX_VAGAS,
+    "ano": REGEX_ANO,
     "pontuacao": REGEX_PONTUACAO
 }
 
@@ -109,6 +109,10 @@ ESTADOS_RECLAMACAO = {
     "indeferida": "Indeferida"
 }
 ESTADOS_RECLAMACAO_PENDENTES = ["submetida", "em_analise"]
+
+#Dias que o candidato tem para reclamar depois da decisão e a partir de quantos se mostra o alerta
+PRAZO_RECLAMACAO = 10
+DIAS_ALERTA = 3
 
 #Número máximo de caracteres da reclamação e da resposta
 MAX_RECLAMACAO = 1000
@@ -204,6 +208,23 @@ def validarDocumentos(documentos):
         documento.seek(0)
         if tamanho > MAX_DOCUMENTO:
             erros.append(f"{documento.filename}: cada documento deve ter no máximo 5 MB.")
+
+    return erros
+
+#Nome, sobrenome e morada da candidatura; num rascunho podem ficar vazios
+def validarIdentificacao(dados, rascunho):
+    erros = []
+
+    if (dados["primeiro_nome"] or not rascunho) and not valida(dados["primeiro_nome"], REGEX_NOME):
+        erros.append("Nome: usa só letras, espaços, apóstrofos e hífenes.")
+    if (dados["sobrenome"] or not rascunho) and not valida(dados["sobrenome"], REGEX_NOME):
+        erros.append("Sobrenome: usa só letras, espaços, apóstrofos e hífenes.")
+    if len(dados["primeiro_nome"]) > 100 or len(dados["sobrenome"]) > 100:
+        erros.append("Nome e sobrenome: no máximo 100 caracteres cada.")
+    if not dados["morada"] and not rascunho:
+        erros.append("Morada: não pode estar vazia.")
+    if len(dados["morada"]) > 200:
+        erros.append("Morada: no máximo 200 caracteres.")
 
     return erros
 
@@ -367,9 +388,10 @@ def guardarCandidatura(candidatura):
     with connectMySQL() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO candidaturas (utilizador_id, mestrado_id, nif, telefone, foto_perfil, documento, estado) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (candidatura["utilizador_id"], candidatura["mestrado_id"], candidatura["nif"],
+                "INSERT INTO candidaturas (utilizador_id, mestrado_id, primeiro_nome, sobrenome, morada, nif, telefone, foto_perfil, documento, estado) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (candidatura["utilizador_id"], candidatura["mestrado_id"], candidatura["primeiro_nome"],
+                 candidatura["sobrenome"], candidatura["morada"], candidatura["nif"],
                  candidatura["telefone"], candidatura["foto_perfil"], candidatura["documento"],
                  candidatura["estado"])
             )
@@ -448,9 +470,9 @@ def obterCandidatura(numero):
     with connectMySQL() as connection:
         with connection.cursor(dictionary=True) as cursor:
             cursor.execute(
-                "SELECT c.numero, c.utilizador_id, c.mestrado_id, c.nif, c.telefone, c.foto_perfil, c.documento, "
+                "SELECT c.numero, c.utilizador_id, c.mestrado_id, c.primeiro_nome, c.sobrenome, c.morada, c.nif, c.telefone, c.foto_perfil, c.documento, "
                 "c.estado, c.pontuacao, c.data_submissao, "
-                "m.nome AS mestrado_nome, m.ano_letivo, m.vagas, m.fim_reclamacoes, m.candidaturas_encerradas, "
+                "m.nome AS mestrado_nome, m.ano_letivo, m.vagas, m.candidaturas_encerradas, "
                 "(SELECT COUNT(*) FROM candidaturas WHERE mestrado_id = m.id AND estado = 'aceite') AS aceites, "
                 "u.nome AS candidato_nome, u.email AS candidato_email "
                 "FROM candidaturas c "
@@ -529,9 +551,22 @@ def listarDecisoes(numero):
             )
             return cursor.fetchall()
 
-#As reclamações só são aceites até à data fim_reclamacoes (se estiver vazia, ainda não se aceitam)
-def prazoReclamacoesAberto(fim_reclamacoes):
-    return fim_reclamacoes is not None and date.today() <= fim_reclamacoes
+#Último dia para reclamar: conta a partir da decisão mais recente do júri (None se ainda não houver)
+def obterLimiteReclamacao(candidatura_numero):
+    with connectMySQL() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT MAX(data_decisao) FROM decisoes "
+                "WHERE candidatura_numero = %s AND estado_novo IN ('aceite', 'rejeitada')",
+                (candidatura_numero,)
+            )
+            data_decisao = cursor.fetchone()[0]
+    if data_decisao is None:
+        return None
+    return data_decisao.date() + timedelta(days=PRAZO_RECLAMACAO)
+
+def prazoReclamacoesAberto(limite):
+    return limite is not None and date.today() <= limite
 
 #Devolve a reclamação da candidatura, ou None se não houver nenhuma
 def obterReclamacao(candidatura_numero):
@@ -663,6 +698,15 @@ def atualizarCandidatura(numero, nif, telefone, foto_perfil, documento):
             )
         connection.commit()
 
+def atualizarIdentificacao(numero, dados):
+    with connectMySQL() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE candidaturas SET primeiro_nome = %s, sobrenome = %s, morada = %s WHERE numero = %s",
+                (dados["primeiro_nome"], dados["sobrenome"], dados["morada"], numero)
+            )
+        connection.commit()
+
 #Submete um rascunho; a data de submissão passa a ser a deste momento
 def submeterRascunho(numero):
     with connectMySQL() as connection:
@@ -723,8 +767,6 @@ def enviarEmailConfirmacao(email, nome):
         password=password,
         from_email=config["SenderEmail"],
         to_list=email,
-        cc_list=None,
-        bcc_list=None,
         subject="Confirma a tua conta",
         message=html,
         ca_file=config.get("CAFile")
@@ -755,6 +797,308 @@ def criarConta(nome, email, password):
 
         connection.commit()
         return None, 200
+
+#
+# Área do candidato: documentos pessoais e habilitações académicas
+#
+#Graus que o candidato pode escolher
+GRAUS = ["CTeSP", "Licenciatura", "Pós-graduação", "Mestrado", "Doutoramento", "Outro"]
+
+def listarHabilitacoes(utilizador_id):
+    with connectMySQL() as connection:
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                "SELECT id, grau, curso, instituicao, ano_conclusao, media FROM habilitacoes "
+                "WHERE utilizador_id = %s ORDER BY ano_conclusao DESC, id",
+                (utilizador_id,)
+            )
+            return cursor.fetchall()
+
+def guardarHabilitacao(utilizador_id, dados):
+    #A média pode vir com vírgula, mas a base de dados só aceita ponto
+    media = float(dados["media"].replace(",", "."))
+
+    with connectMySQL() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO habilitacoes (utilizador_id, grau, curso, instituicao, ano_conclusao, media) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                (utilizador_id, dados["grau"], dados["curso"], dados["instituicao"],
+                 int(dados["ano_conclusao"]), media)
+            )
+        connection.commit()
+
+#Apaga a habilitação, mas só se for deste utilizador
+def apagarHabilitacao(id, utilizador_id):
+    with connectMySQL() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("DELETE FROM habilitacoes WHERE id = %s AND utilizador_id = %s", (id, utilizador_id))
+        connection.commit()
+
+#Os documentos pessoais ficam numa pasta com o número do utilizador
+def pastaPerfil(utilizador_id):
+    return "perfil_" + str(utilizador_id)
+
+def listarDocumentosPerfil(utilizador_id):
+    caminho = os.path.join(PASTA_DOCUMENTOS, pastaPerfil(utilizador_id))
+    if os.path.isdir(caminho):
+        return sorted(os.listdir(caminho))
+    return []
+
+#Devolve os dados pessoais guardados no perfil (vazios se ainda não houver)
+def obterDadosPessoais(utilizador_id):
+    with connectMySQL() as connection:
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                "SELECT primeiro_nome, sobrenome, morada, nif, telefone FROM perfis WHERE utilizador_id = %s",
+                (utilizador_id,)
+            )
+            dados = cursor.fetchone()
+    if dados:
+        return dados
+    return {"primeiro_nome": "", "sobrenome": "", "morada": "", "nif": "", "telefone": ""}
+
+#Cria a linha do perfil ou, se já existir, atualiza-a. O nome da conta também é atualizado
+def guardarDadosPessoais(utilizador_id, dados):
+    nome_completo = dados["primeiro_nome"] + " " + dados["sobrenome"]
+    valores = (dados["primeiro_nome"], dados["sobrenome"], dados["morada"], dados["nif"], dados["telefone"])
+
+    with connectMySQL() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO perfis (utilizador_id, primeiro_nome, sobrenome, morada, nif, telefone) "
+                "VALUES (%s, %s, %s, %s, %s, %s) "
+                "ON DUPLICATE KEY UPDATE primeiro_nome = %s, sobrenome = %s, morada = %s, nif = %s, telefone = %s",
+                (utilizador_id,) + valores + valores
+            )
+            cursor.execute("UPDATE utilizadores SET nome = %s WHERE id = %s", (nome_completo, utilizador_id))
+        connection.commit()
+
+def validarDadosPessoais(dados):
+    erros = []
+
+    if not valida(dados["primeiro_nome"], REGEX_NOME):
+        erros.append("Nome: usa só letras, espaços, apóstrofos e hífenes.")
+    if not valida(dados["sobrenome"], REGEX_NOME):
+        erros.append("Sobrenome: usa só letras, espaços, apóstrofos e hífenes.")
+    if len(dados["primeiro_nome"] + " " + dados["sobrenome"]) > 100:
+        erros.append("O nome e o sobrenome juntos só podem ter 100 caracteres.")
+    if len(dados["morada"]) > 200:
+        erros.append("Morada: no máximo 200 caracteres.")
+
+    #O NIF e o telemóvel podem ficar vazios, mas o que for preenchido tem de estar certo
+    erros += validarCandidatura(dados, [], True)
+
+    return erros
+
+#Os documentos do perfil que o candidato marcou no formulário
+def documentosEscolhidos():
+    existentes = listarDocumentosPerfil(session["user_id"])
+    escolhidos = []
+    for nome in request.form.getlist("do_perfil"):
+        if nome in existentes and nome not in escolhidos:
+            escolhidos.append(nome)
+    return escolhidos
+
+#Copia os documentos do perfil para a pasta da candidatura, assim o júri vê o que foi enviado
+def copiarDocumentosPerfil(pasta, nomes):
+    destino = os.path.join(PASTA_DOCUMENTOS, pasta)
+    os.makedirs(destino, exist_ok=True)
+
+    for nome in nomes:
+        origem = os.path.join(PASTA_DOCUMENTOS, pastaPerfil(session["user_id"]), nome)
+        shutil.copy(origem, os.path.join(destino, nome))
+
+def validarHabilitacao(dados):
+    erros = []
+
+    if dados["grau"] not in GRAUS:
+        erros.append("Grau: escolhe uma das opções.")
+    if not dados["curso"] or len(dados["curso"]) > 150:
+        erros.append("Curso: preenche com até 150 caracteres.")
+    if not dados["instituicao"] or len(dados["instituicao"]) > 150:
+        erros.append("Instituição: preenche com até 150 caracteres.")
+    if not valida(dados["ano_conclusao"], REGEX_ANO):
+        erros.append("Ano de conclusão: indica um ano com 4 dígitos.")
+    elif int(dados["ano_conclusao"]) < 1950 or int(dados["ano_conclusao"]) > date.today().year:
+        erros.append("Ano de conclusão: indica um ano entre 1950 e o atual.")
+    if not valida(dados["media"], REGEX_PONTUACAO):
+        erros.append("Média: indica um valor entre 0 e 20.")
+
+    return erros
+
+#Com candidaturas em avaliação ou já decididas não se removem habilitações, porque o júri pode as ter usado
+def perfilBloqueado(utilizador_id):
+    for candidatura in listarMinhasCandidaturas(utilizador_id):
+        if candidatura["estado"] in ["em_avaliacao", "aceite", "rejeitada"]:
+            return True
+    return False
+
+def temCandidaturaSubmetida(utilizador_id):
+    for candidatura in listarMinhasCandidaturas(utilizador_id):
+        if candidatura["estado"] == "submetida":
+            return True
+    return False
+
+#Se o perfil ainda não tem nome, separa-se o nome da conta no primeiro espaço
+def preencherNome(pessoais):
+    if not pessoais["primeiro_nome"]:
+        partes = session["user_nome"].split(" ", 1)
+        pessoais["primeiro_nome"] = partes[0]
+        if len(partes) > 1:
+            pessoais["sobrenome"] = partes[1]
+
+#Mostra a área do candidato
+def paginaPerfil(dados, erros, codigo, pessoais=None):
+    #Se não vieram dados do formulário, mostram-se os que estão guardados
+    if pessoais is None:
+        pessoais = obterDadosPessoais(session["user_id"])
+        preencherNome(pessoais)
+
+    return render_template("PerfilT.html", dados=dados, erros=erros, graus=GRAUS, regexes=REGEXES,
+                           pessoais=pessoais,
+                           habilitacoes=listarHabilitacoes(session["user_id"]),
+                           documentos=listarDocumentosPerfil(session["user_id"]),
+                           bloqueado=perfilBloqueado(session["user_id"])), codigo
+
+@app.route('/perfil', methods=['GET'])
+def perfilCandidato():
+    logging.debug("Route /perfil called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    if not temPerfil("candidato"):
+        return acessoNegado()
+
+    return paginaPerfil({}, [], 200)
+
+@app.route('/guardarDadosPessoais', methods=['POST'])
+def guardarDados():
+    logging.debug("Route /guardarDadosPessoais called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    if not temPerfil("candidato"):
+        return acessoNegado()
+
+    pessoais = {}
+    for campo in ["primeiro_nome", "sobrenome", "morada", "nif", "telefone"]:
+        pessoais[campo] = request.form.get(campo, "").strip()
+
+    erros = validarDadosPessoais(pessoais)
+    if erros:
+        return paginaPerfil({}, erros, 400, pessoais)
+
+    guardarDadosPessoais(session["user_id"], pessoais)
+    #O nome que aparece no topo também muda
+    session["user_nome"] = pessoais["primeiro_nome"] + " " + pessoais["sobrenome"]
+
+    return redirect(url_for("perfilCandidato"))
+
+@app.route('/juntarDocumentosPerfil', methods=['POST'])
+def juntarDocumentosPerfil():
+    logging.debug("Route /juntarDocumentosPerfil called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    if not temPerfil("candidato"):
+        return acessoNegado()
+
+    documentos = documentosEnviados()
+    atuais = listarDocumentosPerfil(session["user_id"])
+
+    erros = validarDocumentos(documentos)
+    if not documentos:
+        erros.append("Documentos: escolhe pelo menos um ficheiro.")
+    elif len(atuais) + len(documentos) > MAX_DOCUMENTOS:
+        erros.append(f"Podes ter no máximo {MAX_DOCUMENTOS} documentos.")
+    if erros:
+        return paginaPerfil({}, erros, 400)
+
+    guardarDocumentos(pastaPerfil(session["user_id"]), documentos)
+
+    return redirect(url_for("perfilCandidato"))
+
+@app.route('/removerDocumentoPerfil', methods=['POST'])
+def removerDocumentoPerfil():
+    logging.debug("Route /removerDocumentoPerfil called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    if not temPerfil("candidato"):
+        return acessoNegado()
+
+    #Só se apagam ficheiros que estão mesmo na pasta deste utilizador
+    nome = request.form.get("nome", "")
+    if nome in listarDocumentosPerfil(session["user_id"]):
+        os.remove(os.path.join(PASTA_DOCUMENTOS, pastaPerfil(session["user_id"]), nome))
+
+    return redirect(url_for("perfilCandidato"))
+
+@app.route('/juntarHabilitacao', methods=['POST'])
+def juntarHabilitacao():
+    logging.debug("Route /juntarHabilitacao called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    if not temPerfil("candidato"):
+        return acessoNegado()
+
+    dados = {}
+    for campo in ["grau", "curso", "instituicao", "ano_conclusao", "media"]:
+        dados[campo] = request.form.get(campo, "").strip()
+
+    erros = validarHabilitacao(dados)
+    if erros:
+        return paginaPerfil(dados, erros, 400)
+
+    guardarHabilitacao(session["user_id"], dados)
+
+    return redirect(url_for("perfilCandidato"))
+
+@app.route('/removerHabilitacao', methods=['POST'])
+def removerHabilitacao():
+    logging.debug("Route /removerHabilitacao called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    if not temPerfil("candidato"):
+        return acessoNegado()
+
+    if perfilBloqueado(session["user_id"]):
+        return paginaPerfil({}, ["Já tens candidaturas em avaliação ou decididas: não podes remover habilitações."], 409)
+
+    #Uma candidatura submetida precisa de ter sempre pelo menos uma habilitação
+    if temCandidaturaSubmetida(session["user_id"]) and len(listarHabilitacoes(session["user_id"])) <= 1:
+        return paginaPerfil({}, ["Tens uma candidatura submetida: precisas de manter pelo menos uma habilitação."], 409)
+
+    id = request.form.get("id", "")
+    if valida(id, REGEX_NUMERO):
+        apagarHabilitacao(int(id), session["user_id"])
+
+    return redirect(url_for("perfilCandidato"))
+
+#Cada candidato só vê os documentos do seu perfil; o júri vê as cópias que vão nas candidaturas
+@app.route('/verDocumentoPerfil', methods=['GET'])
+def verDocumentoPerfil():
+    logging.debug("Route /verDocumentoPerfil called...")
+
+    if "user_id" not in session:
+        return redirecionarParaLogin()
+
+    nome = request.args.get("nome", "")
+    if nome not in listarDocumentosPerfil(session["user_id"]):
+        return mensagem("Documento não encontrado", "O ficheiro do documento não existe no servidor.",
+                        404, "erro", url_for("perfilCandidato"), "Voltar à minha área")
+
+    caminho = os.path.join(PASTA_DOCUMENTOS, pastaPerfil(session["user_id"]), nome)
+    return send_file(os.path.abspath(caminho))
 
 @app.route('/registo', methods=['GET', 'POST'])
 def registo():
@@ -942,14 +1286,28 @@ def detalheMestrado():
         return mensagem("Mestrado não encontrado", "Não existe nenhum mestrado com esse número.",
                         404, "erro", url_for("listaMestrados"), "Voltar aos mestrados")
 
-    return paginaMestrado(mestrado, {}, [], 200)
+    #Os campos da candidatura começam preenchidos com os dados do perfil
+    dados = obterDadosPessoais(session["user_id"])
+    preencherNome(dados)
+    return paginaMestrado(mestrado, dados, [], 200)
 
 #Mostra o mestrado e, se o utilizador puder candidatar-se, o formulário da candidatura
-def paginaMestrado(mestrado, dados, erros, codigo):
+def paginaMestrado(mestrado, dados, erros, codigo, escolhidos=None):
     candidatura = obterCandidaturaDoUtilizador(session["user_id"], mestrado["id"])
 
-    return render_template("DetalheMestradoT.html", mestrado=mestrado, candidatura=candidatura,
-                           estados=ESTADOS, regexes=REGEXES, dados=dados, erros=erros,
+    documentos_perfil = listarDocumentosPerfil(session["user_id"])
+    #Na primeira vez vêm todos marcados
+    if escolhidos is None:
+        escolhidos = documentos_perfil
+
+    #Dados do perfil, para destacar os campos que vêm de lá
+    perfil = obterDadosPessoais(session["user_id"])
+    preencherNome(perfil)
+
+    return render_template("DetalheMestradoT.html", mestrado=mestrado,
+                           habilitacoes=listarHabilitacoes(session["user_id"]),
+                           documentos_perfil=documentos_perfil, escolhidos=escolhidos, candidatura=candidatura,
+                           estados=ESTADOS, regexes=REGEXES, dados=dados, erros=erros, perfil=perfil,
                            pode_candidatar=temPerfil("candidato"), pode_avaliar=temPerfil("juri")), codigo
 
 @app.route('/candidatar', methods=['POST'])
@@ -982,27 +1340,38 @@ def candidatar():
                         409, "erro", url_for("listaMestrados"), "Voltar aos mestrados")
 
     dados = {}
-    for campo in ["nif", "telefone"]:
+    for campo in ["primeiro_nome", "sobrenome", "morada", "nif", "telefone"]:
         dados[campo] = request.form.get(campo, "").strip()
     documentos = documentosEnviados()
+    escolhidos = documentosEscolhidos()
 
     #O botão "Guardar rascunho" permite acabar a candidatura mais tarde
     rascunho = request.form.get("acao") == "rascunho"
 
-    erros = validarCandidatura(dados, documentos, rascunho)
-    if len(documentos) > MAX_DOCUMENTOS:
+    erros = validarIdentificacao(dados, rascunho) + validarCandidatura(dados, documentos, rascunho)
+    #Para submeter é preciso pelo menos um documento; um rascunho pode ficar sem nenhum
+    if not rascunho and not documentos and not escolhidos:
+        erros.append("Documentos: junta pelo menos um documento.")
+    if not rascunho and not listarHabilitacoes(session["user_id"]):
+        erros.append("Habilitações: adiciona pelo menos uma na tua área pessoal (clica no teu nome).")
+    if len(documentos) + len(escolhidos) > MAX_DOCUMENTOS:
         erros.append(f"Podes juntar no máximo {MAX_DOCUMENTOS} documentos.")
     if erros:
-        return paginaMestrado(mestrado, dados, erros, 400)
+        return paginaMestrado(mestrado, dados, erros, 400, escolhidos)
 
     #Os documentos ficam numa pasta com o número do utilizador e do mestrado como nome
     pasta = str(session["user_id"]) + "_" + str(mestrado["id"])
     shutil.rmtree(os.path.join(PASTA_DOCUMENTOS, pasta), ignore_errors=True)
+    #Primeiro as cópias do perfil; os ficheiros novos com o mesmo nome ficam nome_2
+    copiarDocumentosPerfil(pasta, escolhidos)
     guardarDocumentos(pasta, documentos)
 
     candidatura = {
         "utilizador_id": session["user_id"],
         "mestrado_id": mestrado["id"],
+        "primeiro_nome": dados["primeiro_nome"],
+        "sobrenome": dados["sobrenome"],
+        "morada": dados["morada"],
         "nif": dados["nif"],
         "telefone": dados["telefone"],
         "foto_perfil": None,
@@ -1088,8 +1457,8 @@ def apresentarReclamacao():
 
     if candidatura["estado"] not in ESTADOS_DECIDIDOS:
         erros.append("Só podes reclamar depois de a candidatura ter uma decisão.")
-    if not prazoReclamacoesAberto(candidatura["fim_reclamacoes"]):
-        erros.append("O prazo para apresentar reclamações não está aberto.")
+    if not prazoReclamacoesAberto(obterLimiteReclamacao(candidatura["numero"])):
+        erros.append("O prazo para apresentar a reclamação já terminou.")
     if obterReclamacao(candidatura["numero"]):
         erros.append("Esta candidatura já tem uma reclamação.")
     if not fundamentacao:
@@ -1215,8 +1584,6 @@ def verDocumento():
 
     return send_file(os.path.abspath(caminho))
 
-    return send_file(os.path.abspath(caminho), mimetype="application/pdf")
-
 #Mostra a candidatura e, para o júri, o formulário com os estados para onde ela pode passar
 def paginaCandidatura(candidatura, erros, codigo):
     opcoes = []
@@ -1234,10 +1601,19 @@ def paginaCandidatura(candidatura, erros, codigo):
                      and candidatura["estado"] in ESTADOS_ELIMINAVEIS
                      and reclamacao is None)
 
+    #O prazo só interessa ao próprio candidato, quando há decisão e ainda não reclamou
+    limite = None
+    dias = None
+    if (candidatura["utilizador_id"] == session["user_id"]
+            and candidatura["estado"] in ESTADOS_DECIDIDOS and reclamacao is None):
+        limite = obterLimiteReclamacao(candidatura["numero"])
+    if limite:
+        dias = (limite - date.today()).days
+
     pode_reclamar = (candidatura["utilizador_id"] == session["user_id"]
                      and candidatura["estado"] in ESTADOS_DECIDIDOS
                      and reclamacao is None
-                     and prazoReclamacoesAberto(candidatura["fim_reclamacoes"]))
+                     and prazoReclamacoesAberto(limite))
 
     #O júri só pode responder se a reclamação ainda estiver pendente
     pode_responder = (temPerfil("juri") and reclamacao is not None
@@ -1249,6 +1625,8 @@ def paginaCandidatura(candidatura, erros, codigo):
 
     return render_template("CandidaturaT.html", candidatura=candidatura, estados=ESTADOS,
                            documentos=documentos, anexos=anexos,
+                           habilitacoes=listarHabilitacoes(candidatura["utilizador_id"]),
+                           limite=limite, dias=dias, dias_alerta=DIAS_ALERTA,
                            opcoes=opcoes, erros=erros, regexes=REGEXES,
                            vagas_cheias=candidatura["aceites"] >= candidatura["vagas"],
                            pode_eliminar=pode_eliminar, pode_editar=pode_editar,
@@ -1377,6 +1755,23 @@ def eliminarCandidatura():
 
     return redirect(url_for("minhasCandidaturas"))
 
+#Mostra o formulário de edição; só aparecem os documentos do perfil que ainda não estão na candidatura
+def paginaEditar(candidatura, dados, erros, codigo, escolhidos):
+    documentos = listarDocumentos(candidatura)
+    documentos_perfil = []
+    for nome in listarDocumentosPerfil(session["user_id"]):
+        if nome not in documentos:
+            documentos_perfil.append(nome)
+
+    #Dados do perfil, para destacar os campos que vêm de lá
+    perfil = obterDadosPessoais(session["user_id"])
+    preencherNome(perfil)
+
+    return render_template("FormEditaCandidaturaT.html", candidatura=candidatura, regexes=REGEXES,
+                           dados=dados, erros=erros, perfil=perfil, documentos=documentos,
+                           documentos_perfil=documentos_perfil, escolhidos=escolhidos,
+                           habilitacoes=listarHabilitacoes(session["user_id"])), codigo
+
 @app.route('/formEditaCandidatura', methods=['GET'])
 def formEditaCandidatura():
     logging.debug("Route /formEditaCandidatura called...")
@@ -1406,9 +1801,16 @@ def formEditaCandidatura():
         return mensagem("Não é possível editar", "Só se pode editar uma candidatura que ainda não está em avaliação.",
                         409, "erro", url_for("verCandidatura", numero=candidatura["numero"]), "Voltar à candidatura")
 
-    dados = {"nif": candidatura["nif"], "telefone": candidatura["telefone"]}
-    return render_template("FormEditaCandidaturaT.html", candidatura=candidatura, regexes=REGEXES, dados=dados, erros=[],
-                           documentos=listarDocumentos(candidatura))
+    dados = {}
+    #Num rascunho com campos vazios usa-se o que está no perfil
+    pessoais = obterDadosPessoais(session["user_id"])
+    preencherNome(pessoais)
+    for campo in ["primeiro_nome", "sobrenome", "morada", "nif", "telefone"]:
+        dados[campo] = candidatura[campo]
+        if not dados[campo]:
+            dados[campo] = pessoais[campo]
+
+    return paginaEditar(candidatura, dados, [], 200, [])
 
 @app.route('/editaCandidatura', methods=['POST'])
 def editaCandidatura():
@@ -1438,37 +1840,48 @@ def editaCandidatura():
                         409, "erro", url_for("verCandidatura", numero=candidatura["numero"]), "Voltar à candidatura")
 
     dados = {}
-    for campo in ["nif", "telefone"]:
+    for campo in ["primeiro_nome", "sobrenome", "morada", "nif", "telefone"]:
         dados[campo] = request.form.get(campo, "").strip()
     documentos = documentosEnviados()
     atuais = listarDocumentos(candidatura)
     remover = [nome for nome in request.form.getlist("remover") if nome in atuais]
-    total = len(atuais) - len(remover) + len(documentos)
+    escolhidos = []
+    for nome in documentosEscolhidos():
+        if nome not in atuais:
+            escolhidos.append(nome)
+    total = len(atuais) - len(remover) + len(documentos) + len(escolhidos)
 
     eraRascunho = candidatura["estado"] == "rascunho"
     continuaRascunho = eraRascunho and request.form.get("acao") == "rascunho"
 
-    erros = validarCandidatura(dados, documentos, continuaRascunho)
-    if documentos and total > MAX_DOCUMENTOS:
+    erros = validarIdentificacao(dados, continuaRascunho) + validarCandidatura(dados, documentos, continuaRascunho)
+    #Fora do rascunho, a candidatura tem de ficar com pelo menos um documento
+    if not continuaRascunho and total < 1:
+        erros.append("Documentos: a candidatura tem de ter pelo menos um documento.")
+    if not continuaRascunho and not listarHabilitacoes(session["user_id"]):
+        erros.append("Habilitações: adiciona pelo menos uma na tua área pessoal (clica no teu nome).")
+    if (documentos or escolhidos) and total > MAX_DOCUMENTOS:
         erros.append(f"Podes juntar no máximo {MAX_DOCUMENTOS} documentos.")
     #Depois de encerradas as candidaturas, um rascunho já não pode ser submetido
     if eraRascunho and not continuaRascunho and candidatura["candidaturas_encerradas"]:
         erros.append("O período de candidaturas deste mestrado já terminou.")
     if erros:
-        return render_template("FormEditaCandidaturaT.html", candidatura=candidatura, regexes=REGEXES,
-                               dados=dados, erros=erros, documentos=atuais), 400
+        return paginaEditar(candidatura, dados, erros, 400, escolhidos)
 
     pasta = candidatura["documento"]
-    if documentos or remover:
+    if documentos or remover or escolhidos:
         pasta = prepararPasta(candidatura)
         destino = os.path.join(PASTA_DOCUMENTOS, pasta)
 
         for nome in remover:
             os.remove(os.path.join(destino, nome))
+        copiarDocumentosPerfil(pasta, escolhidos)
         guardarDocumentos(pasta, documentos)
 
     atualizarCandidatura(candidatura["numero"], dados["nif"], dados["telefone"],
                          candidatura["foto_perfil"], pasta)
+
+    atualizarIdentificacao(candidatura["numero"], dados)
 
     if eraRascunho and not continuaRascunho:
         submeterRascunho(candidatura["numero"])

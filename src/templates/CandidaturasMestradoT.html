@@ -41,7 +41,7 @@
 					<tr>
 						<td><a href="{{ url_for('verCandidatura', numero=c.numero) }}">{{ c.numero }}</a></td>
 						<td>{{ c.candidato_nome }}</td>
-						<td>{{ estados[c.estado] }}</td>
+						<td><span class="estado-{{ c.estado }}">{{ estados[c.estado] }}</span></td>
 						<td>{% if c.pontuacao is not none %}{{ c.pontuacao }}{% else %}-{% endif %}</td>
 						<td>{{ c.data_submissao.strftime('%d/%m/%Y') }}</td>
 					</tr>

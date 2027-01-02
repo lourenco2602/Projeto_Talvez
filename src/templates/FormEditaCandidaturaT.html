@@ -24,20 +24,39 @@
 			</div>
 			{% endif %}
 
+
 			<form method="post" action="{{ url_for('editaCandidatura') }}" enctype="multipart/form-data"
 				data-regex-nif="{{ regexes.nif }}" data-regex-telefone="{{ regexes.telefone }}">
 				<input type="hidden" name="numero" value="{{ candidatura.numero }}">
 
 				<div class="campo">
+					<label for="primeiro_nome">Nome</label>
+					<input type="text" id="primeiro_nome" name="primeiro_nome" value="{{ dados.get('primeiro_nome', '') }}" data-perfil="{{ perfil.get('primeiro_nome') or '' }}"
+						pattern="{{ regexes.nome }}" maxlength="100" autocomplete="given-name" required>
+				</div>
+
+				<div class="campo">
+					<label for="sobrenome">Sobrenome</label>
+					<input type="text" id="sobrenome" name="sobrenome" value="{{ dados.get('sobrenome', '') }}" data-perfil="{{ perfil.get('sobrenome') or '' }}"
+						pattern="{{ regexes.nome }}" maxlength="100" autocomplete="family-name" required>
+				</div>
+
+				<div class="campo">
+					<label for="morada">Morada</label>
+					<input type="text" id="morada" name="morada" value="{{ dados.get('morada', '') }}" data-perfil="{{ perfil.get('morada') or '' }}"
+						maxlength="200" autocomplete="street-address" required>
+				</div>
+
+				<div class="campo">
 					<label for="nif">NIF</label>
-					<input type="text" id="nif" name="nif" value="{{ dados.get('nif', '') }}"
+					<input type="text" id="nif" name="nif" value="{{ dados.get('nif', '') }}" data-perfil="{{ perfil.get('nif') or '' }}"
 						pattern="{{ regexes.nif }}" maxlength="9" inputmode="numeric" required>
 					<span class="erro-campo" hidden>O NIF tem exatamente 9 dígitos.</span>
 				</div>
 
 				<div class="campo">
 					<label for="telefone">Telemóvel</label>
-					<input type="tel" id="telefone" name="telefone" value="{{ dados.get('telefone', '') }}"
+					<input type="tel" id="telefone" name="telefone" value="{{ dados.get('telefone', '') }}" data-perfil="{{ perfil.get('telefone') or '' }}"
 						pattern="{{ regexes.telefone }}" placeholder="+351 912345678" required>
 					<span class="erro-campo" hidden>Usa o formato +351 912345678.</span>
 				</div>
@@ -52,10 +71,28 @@
 				{% endfor %}
 				{% endif %}
 
+				<h3>Habilitações (do teu perfil)</h3>
+				{% for h in habilitacoes %}
+				<p>{{ h.grau }} em {{ h.curso }}, {{ h.instituicao }} ({{ h.ano_conclusao }}), média {{ h.media }}</p>
+				{% else %}
+				<p class="alerta">Ainda não tens habilitações. Precisas de pelo menos uma para submeter.</p>
+				{% endfor %}
+				<p><a href="{{ url_for('perfilCandidato') }}">Alterar na minha área</a></p>
+
+				{% if documentos_perfil %}
+				<p><strong>Documentos do teu perfil</strong> (marca os que queres enviar)</p>
+				{% for nome in documentos_perfil %}
+				<p>
+					<input type="checkbox" id="do_perfil_{{ loop.index }}" name="do_perfil" value="{{ nome }}"{% if nome in escolhidos %} checked{% endif %}>
+					<label for="do_perfil_{{ loop.index }}">{{ nome }}</label>
+				</p>
+				{% endfor %}
+				{% endif %}
+
 				<div class="campo">
 					<label for="documentos">Juntar documentos</label>
 					<input type="file" id="documentos" name="documentos" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" multiple>
-					<span class="ajuda">PDF ou imagens, até 10 ficheiros de 5 MB cada. Seleciona todos de uma vez (com a tecla Ctrl).</span>
+					<span class="ajuda">É obrigatório pelo menos um documento. PDF ou imagens, até 10 ficheiros de 5 MB cada. Seleciona todos de uma vez (com a tecla Ctrl).</span>
 				</div>
 
 				{% if candidatura.estado == 'rascunho' %}

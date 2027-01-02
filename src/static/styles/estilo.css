@@ -47,8 +47,8 @@
 	/* Mestrados com candidaturas abertas e fechadas */
 	--cor-aberto: #1d6b3a;
 	--cor-aberto-fundo: #e7f5ec;
-	--cor-fechado: #5a6872;
-	--cor-fechado-fundo: #e6e9ec;
+	--cor-fechado: #9a4d00;
+	--cor-fechado-fundo: #fdf0e0;
 
 	/* Medidas */
 	--raio: 6px;
@@ -466,7 +466,7 @@ tr.mestrado-fechado td:first-child {
 	border-left: 5px solid var(--cor-fechado);
 }
 
-/* Linha de um mestrado fechado fica cinzenta */
+/* Linha de um mestrado fechado fica laranja clara */
 tbody tr.mestrado-fechado,
 tbody tr.mestrado-fechado:hover {
 	background: var(--cor-fechado-fundo);
@@ -480,6 +480,59 @@ tbody tr.mestrado-fechado:hover {
 
 .cartao.mestrado-fechado {
 	border-top: 6px solid var(--cor-fechado);
+}
+
+
+/* ---------- Prazo para reclamar ---------- */
+
+/* Falta pouco tempo */
+.alerta.prazo-perto {
+	background: #fff3cd;
+	border: 2px solid #e8a317;
+	color: #7a4b00;
+}
+
+
+/* ---------- Estado da candidatura ---------- */
+
+.estado-aceite,
+.estado-rejeitada {
+	display: inline-block;
+	padding: 0.1rem 0.6rem;
+	border: 1px solid currentColor;
+	border-radius: 999px;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+.estado-aceite {
+	background: var(--cor-ok-fundo);
+	color: var(--cor-ok);
+}
+
+.estado-rejeitada {
+	background: var(--cor-erro-fundo);
+	color: var(--cor-erro);
+}
+
+
+/* ---------- Campos preenchidos com os dados do perfil ---------- */
+
+.campo.do-perfil input {
+	background: #eaf3f8;
+	border-color: var(--cor-principal);
+	border-left-width: 5px;
+}
+
+/* Etiqueta ao lado do nome do campo */
+.campo.do-perfil label::after {
+	content: "Do teu perfil";
+	margin-left: 0.5rem;
+	padding: 0.05rem 0.5rem;
+	border: 1px solid currentColor;
+	border-radius: 999px;
+	color: var(--cor-principal);
+	font-size: 0.75rem;
 }
 
 

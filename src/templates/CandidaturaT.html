@@ -31,7 +31,7 @@
 
 				<dl class="dados">
 					<dt>Estado</dt>
-					<dd><strong>{{ estados[candidatura.estado] }}</strong></dd>
+					<dd><strong><span class="estado-{{ candidatura.estado }}">{{ estados[candidatura.estado] }}</span></strong></dd>
 					<dt>Pontuação</dt>
 					<dd>{% if candidatura.pontuacao is not none %}{{ candidatura.pontuacao }}{% else %}Ainda sem pontuação{% endif %}</dd>
 					{% if justificacao %}
@@ -39,7 +39,9 @@
 					<dd>{{ justificacao.justificacao }}</dd>
 					{% endif %}
 					<dt>Candidato</dt>
-					<dd>{{ candidatura.candidato_nome }}</dd>
+					<dd>{% if candidatura.primeiro_nome %}{{ candidatura.primeiro_nome }} {{ candidatura.sobrenome }}{% else %}{{ candidatura.candidato_nome }}{% endif %}</dd>
+					<dt>Morada</dt>
+					<dd>{{ candidatura.morada or '-' }}</dd>
 					<dt>E-mail</dt>
 					<dd><a href="mailto:{{ candidatura.candidato_email }}">{{ candidatura.candidato_email }}</a></dd>
 					<dt>NIF</dt>
@@ -69,6 +71,13 @@
 					</ul>
 				</div>
 				{% endif %}
+
+				<h2>Habilitações</h2>
+				{% for h in habilitacoes %}
+				<p><strong>{{ h.grau }} em {{ h.curso }}</strong><br>{{ h.instituicao }}, {{ h.ano_conclusao }} &middot; média {{ h.media }}</p>
+				{% else %}
+				<p>Sem habilitações registadas.</p>
+				{% endfor %}
 
 				{% if notas %}
 				<h2>Avaliação por critério</h2>
@@ -135,10 +144,6 @@
 					<dd>{{ reclamacao.data_submissao.strftime('%d/%m/%Y %H:%M') }}</dd>
 					<dt>Fundamentação</dt>
 					<dd>{{ reclamacao.fundamentacao }}</dd>
-					{% set anexos = [] %}
-					{% for nome in documentos if nome.startswith('reclamacao_') %}
-					{% set _ = anexos.append(nome) %}
-					{% endfor %}
 					{% if anexos %}
 					<dt>Documentos</dt>
 					<dd>
@@ -152,6 +157,16 @@
 					<dd>{{ reclamacao.resposta }}</dd>
 					{% endif %}
 				</dl>
+				{% endif %}
+
+				{% if limite %}
+				{% if dias < 0 %}
+				<p class="alerta erro">O prazo para reclamar terminou em {{ limite.strftime('%d/%m/%Y') }}.</p>
+				{% elif dias <= dias_alerta %}
+				<p class="alerta prazo-perto" role="alert"><strong>&#9888; O prazo está a acabar:</strong> podes reclamar até {{ limite.strftime('%d/%m/%Y') }}{% if dias == 0 %} (termina hoje){% else %} (faltam {{ dias }} dia(s)){% endif %}.</p>
+				{% else %}
+				<p class="alerta">Podes reclamar até {{ limite.strftime('%d/%m/%Y') }}.</p>
+				{% endif %}
 				{% endif %}
 
 				{% if pode_reclamar %}
