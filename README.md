@@ -59,4 +59,4 @@ Sem esta configuração, não é possível criar contas novas.
 
 ## Autores
 
-Gonçalo Martins e Lourenço Monteiro
+Gonçalo Martins nº 14194 e Lourenço Monteiro nº 14198
